@@ -1,0 +1,68 @@
+TEST      : T05_add_sub
+RESULT    : PASS
+program   : 91 instructions, golden model executed 91 instructions
+data file : ../Versions/31/data50.mem
+instruction memory loaded correctly: yes
+
+Register File at the end of simulation (shadow_registerFile)
+
+  reg  name   expected  observed
+  ---  -----  --------  --------
+    0  $zero  00000000  00000000
+    1  $at    00000000  00000000
+    2  $v0    00000000  00000000
+    3  $v1    00000000  00000000
+    4  $a0    00000000  00000000
+    5  $a1    00000000  00000000
+    6  $a2    00000000  00000000
+    7  $a3    00000000  00000000
+    8  $t0    00000064  00000064
+    9  $t1    fffffff9  fffffff9
+   10  $t2    80000000  80000000
+   11  $t3    7fffffff  7fffffff
+   12  $t4    fffffffe  fffffffe
+   13  $t5    00000001  00000001
+   14  $t6    80000000  80000000
+   15  $t7    00000000  00000000
+   16  $s0    0000005d  0000005d
+   17  $s1    80000063  80000063
+   18  $s2    fffffff2  fffffff2
+   19  $s3    0000006b  0000006b
+   20  $s4    ffffff95  ffffff95
+   21  $s5    7fffff9c  7fffff9c
+   22  $s6    ffffff9c  ffffff9c
+   23  $s7    00000000  00000000
+   24  $t8    00000000  00000000
+   25  $t9    00000000  00000000
+   26  $k0    00000000  00000000
+   27  $k1    00000000  00000000
+   28  $gp    00000000  00000000
+   29  $sp    00000000  00000000
+   30  $fp    00000000  00000000
+   31  $ra    00000000  00000000
+
+Data Memory words that were (or should have been) modified (shadow_dmem)
+
+  addr  word  initial   expected  observed
+  ----  ----  --------  --------  --------
+  (data memory unchanged, as expected)
+
+Changes of the Register File / watched Data Memory words, sampled after every clock cycle (first 103 cycles; cycle 0 starts when reset is released at t = 12 ns)
+
+  t=   62 ns  cycle    5:  $t0=00000064
+  t=  112 ns  cycle   10:  $t1=fffffff9
+  t=  162 ns  cycle   15:  $t2=ffff8000
+  t=  212 ns  cycle   20:  $t2=80000000
+  t=  262 ns  cycle   25:  $t3=00007fff
+  t=  312 ns  cycle   30:  $t3=7fff0000
+  t=  362 ns  cycle   35:  $t3=7fffffff
+  t=  412 ns  cycle   40:  $s0=0000005d
+  t=  462 ns  cycle   45:  $s1=80000063
+  t=  512 ns  cycle   50:  $s2=fffffff2
+  t=  562 ns  cycle   55:  $s3=0000006b
+  t=  612 ns  cycle   60:  $s4=ffffff95
+  t=  662 ns  cycle   65:  $s5=7fffff9c
+  t=  712 ns  cycle   70:  $s6=ffffff9c
+  t=  812 ns  cycle   80:  $t4=fffffffe
+  t=  862 ns  cycle   85:  $t5=00000001
+  t=  912 ns  cycle   90:  $t6=80000000

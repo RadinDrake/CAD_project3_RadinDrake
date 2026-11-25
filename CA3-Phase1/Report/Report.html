@@ -1,0 +1,1753 @@
+<!doctype html><html lang='fa' dir='rtl'><head><meta charset='utf-8'><title>CA3 Phase 1 Report</title><style>
+@page { size: A4; margin: 16mm 14mm; }
+body { font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', serif; font-size: 11.5pt; line-height: 1.75; direction: rtl; color: #111; }
+h1 { font-size: 19pt; border-bottom: 2px solid #333; padding-bottom: 6px; }
+h2 { font-size: 15pt; margin-top: 26px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+h3 { font-size: 12.5pt; margin-top: 20px; }
+code { font-family: 'DejaVu Sans Mono', monospace; font-size: 8.8pt; direction: ltr; unicode-bidi: isolate; background: #f1f1f1; padding: 0 3px; border-radius: 3px; }
+pre { direction: ltr; text-align: left; background: #f6f6f6; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; line-height: 1.35; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 8.3pt; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 10pt; }
+th, td { border: 1px solid #888; padding: 3px 6px; vertical-align: top; }
+th { background: #e6e6e6; }
+tr { break-inside: avoid; }
+img { max-width: 78%; display: block; margin: 8px auto 2px auto; border: 1px solid #999; }
+p > em { display: block; text-align: center; font-size: 9.5pt; color: #333; }
+hr { border: 0; border-top: 1px solid #bbb; margin: 18px 0; }
+</style></head><body><h1>گزارش فاز اول پروژهٔ سوم — اشکال‌زدایی پردازندهٔ MIPS خط‌لوله‌ای</h1>
+<p><strong>درس:</strong> طراحی سیستم‌های دیجیتال به کمک کامپیوتر (CAD) — پروژهٔ ۳، فاز ۱</p>
+<p><strong>نسخهٔ پردازنده:</strong> <code>Versions/31</code></p>
+<p><strong>اعضای گروه:</strong> ........................ (شمارهٔ دانشجویی: ............) — ........................ (شمارهٔ دانشجویی: ............)</p>
+<hr />
+<h2>۱. خلاصهٔ نتیجه</h2>
+<p>پردازندهٔ داده‌شده (فایل‌های محافظت‌شدهٔ <code>.vp</code>) به‌صورت <strong>جعبهٔ سیاه</strong> و فقط با مشاهدهٔ محتوای
+Instruction Memory، Register File و Data Memory در <strong>Memory List</strong> نرم‌افزار ModelSim بررسی شد.
+تست‌بنچ (<code>TopPipeline_tb.v</code>) و فایل <code>data50.mem</code> <strong>بدون هیچ تغییری</strong> استفاده شده‌اند.</p>
+<p>در مجموع 46 برنامهٔ تست نوشته شد که 30 تست نتیجهٔ درست و 16 تست نتیجهٔ نادرست دارند.
+همهٔ تست‌های شکست‌خورده با <strong>شش رفتار نادرست مستقل</strong> توضیح داده می‌شوند:</p>
+<table>
+<thead dir="ltr" style="text-align:right">
+<tr>
+<th>#</th>
+<th>رفتار نادرست</th>
+<th>بخش محتمل پردازنده</th>
+<th>تست‌های شکست‌خورده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>۱</td>
+<td><code>LUI</code> مقدار immediate را <strong>بدون ۱۶ بیت شیفت به چپ</strong> در رجیستر می‌نویسد</td>
+<td><code>ImmExtend</code> / <code>ALU</code> / دیکود <code>LUI</code> در <code>Controller</code></td>
+<td dir="ltr" style="text-align:right">T04</td>
+</tr>
+<tr>
+<td>۲</td>
+<td>در <code>SRL</code> و <code>SRLV</code> جای دو عملوند شیفت عوض شده است: «مقدارِ شیفت» به اندازهٔ ۵ بیت پایین «داده» شیفت داده می‌شود</td>
+<td><code>ALU</code> (عمل شیفت منطقی به راست)</td>
+<td>T09، T11</td>
+</tr>
+<tr>
+<td>۳</td>
+<td>در مخاطرهٔ load-use یک حباب درست وارد می‌شود، اما <strong>دستورِ بعد از دستورِ وابسته هرگز اجرا نمی‌شود</strong></td>
+<td><code>HazardUnit</code> / فعال‌ساز PC در مرحلهٔ <code>IF</code></td>
+<td>T24، T25، T26، T27، T29، T40، T44</td>
+</tr>
+<tr>
+<td>۴</td>
+<td><code>JALR</code> پرش را انجام می‌دهد ولی <strong>آدرس بازگشت (PC+4) را در هیچ رجیستری نمی‌نویسد</strong></td>
+<td><code>Controller</code> (RegWrite / انتخاب مقصد برای <code>JALR</code>)</td>
+<td>T15، T45</td>
+</tr>
+<tr>
+<td>۵</td>
+<td>اگر دستورِ بلافاصله بعد از یک branch <strong>گرفته‌شده</strong> <code>SW</code> باشد، با اینکه باید دور ریخته شود، <code>M[0]</code> با مقدار صفر بازنویسی می‌شود</td>
+<td>منطق flush رجیستر <code>ID/EX</code> (سیگنال <code>MemWrite</code>)</td>
+<td>T34، T38، T40</td>
+</tr>
+<tr>
+<td>۶</td>
+<td>اگر دستورِ بلافاصله بعد از یک branch <strong>گرفته‌شده</strong> <code>J</code> / <code>JAL</code> / <code>JR</code> (و در نتیجه <code>halt</code>) باشد، PC به‌جای مقصد branch به مقصد آن پرش می‌رود</td>
+<td>انتخاب PC بعدی (اولویت پرشِ مرحلهٔ ID بر branchِ مرحلهٔ EX)</td>
+<td>T35، T37</td>
+</tr>
+</tbody>
+</table>
+<p>بقیهٔ دستورها و سازوکارها (فهرست کامل در بخش ۷) در همهٔ تست‌ها درست رفتار کرده‌اند.</p>
+<hr />
+<h2>۲. روش کار</h2>
+<h3>۲.۱ ابزار و محدودیت‌ها</h3>
+<ul>
+<li>شبیه‌ساز: ModelSim – Intel FPGA Starter Edition 2020.1 (همان نسخه‌ای که فایل‌ها با آن محافظت شده‌اند).</li>
+<li>تست‌بنچ داده‌شده بدون تغییر کامپایل شده است. این تست‌بنچ سه آرایهٔ <code>shadow_imem</code>، <code>shadow_dmem</code> و
+  <code>shadow_registerFile</code> دارد که همان چیزهایی هستند که در پنجرهٔ Memory List دیده می‌شوند؛ هیچ سیگنال یا
+  حافظهٔ دیگری از درون طرح خوانده نشده است.</li>
+<li><code>data50.mem</code> تغییر نکرده است (همان فایل <code>Versions/31/data50.mem</code>).</li>
+<li>هر تست یک فایل اسمبلی <code>prog.s</code> است که با اسمبلر درس (<code>Assembler/Assembler.py</code>) به <code>program.mem</code> تبدیل
+  شده است. در همهٔ تست‌ها بعد از شبیه‌سازی بررسی شده که <code>shadow_imem</code> با <code>program.mem</code> یکسان باشد
+  (یعنی برنامه درست بارگذاری شده است).</li>
+</ul>
+<h3>۲.۲ تعیین نتیجهٔ مورد انتظار</h3>
+<p>برای اینکه «نتیجهٔ درست» هر تست مستقل از پردازندهٔ معیوب به‌دست بیاید، یک مدل مرجع در سطح دستورالعمل
+(<code>Tools/mips_ref.py</code>) دقیقاً مطابق مشخصات صورت پروژه نوشته شد (sign/zero-extension، <code>LUI = imm &lt;&lt; 16</code>،
+مقصد branch برابر <code>PC+4+(simm&lt;&lt;2)</code>، لینک <code>PC+4</code>، نادیده‌گرفتن overflow، صفر ماندن <code>$zero</code>). مقدارهای مورد
+انتظارِ مهم علاوه بر این به‌صورت دستی هم محاسبه و در سرآیند هر <code>prog.s</code> نوشته شده‌اند (خط <code>Expected:</code>).</p>
+<h3>۲.۳ نحوهٔ مشاهده</h3>
+<p>برای هر تست دو نوع داده از Memory List برداشته شده است:</p>
+<ol>
+<li><strong>وضعیت نهایی</strong>: محتوای Register File و Data Memory در پایان شبیه‌سازی (<code>run -all</code> تا <code>$finish</code> تست‌بنچ).</li>
+<li><strong>نمونه‌برداری سیکل‌به‌سیکل</strong>: شبیه‌سازی با گام‌های <code>run 10 ns</code> (یک دورهٔ ساعت) جلو برده شده و بعد از هر
+   گام Register File و خانه‌های مهم Data Memory خوانده شده‌اند. در این گزارش «سیکل n» یعنی نمونه‌ای که در
+   <code>t = 12 + 10n</code> نانوثانیه برداشته شده (reset در <code>t = 12 ns</code> برداشته می‌شود). در این پردازنده اگر دستوری
+   k-اُمین دستورِ اجراشده باشد (شمارش از صفر)، نوشتن آن در Register File در <strong>سیکل k+5</strong> و نوشتن آن در
+   Data Memory (برای <code>SW</code>) در <strong>سیکل k+4</strong> دیده می‌شود؛ هر توقف load-use یک سیکل، هر branch گرفته‌شده دو سیکل
+   و هر پرش (<code>J</code>/<code>JAL</code>/<code>JR</code>/<code>JALR</code>) یک سیکل به این عدد اضافه می‌کند. این زمان‌بندی از تست‌های سالم به‌دست
+   آمده و در تحلیل‌ها به‌عنوان شاهد استفاده شده است.</li>
+</ol>
+<p>خروجی کامل هر تست (جدول ۳۲ رجیستر، خانه‌های تغییرکردهٔ حافظه و تغییرات سیکل‌به‌سیکل) در
+<code>Results/&lt;نام تست&gt;.txt</code> و خلاصهٔ همهٔ تست‌ها در <code>Results/summary.md</code> قرار دارد. تصویرهای Memory List در
+<code>Report/img/</code> هستند.</p>
+<h3>۲.۴ طراحی تست‌ها</h3>
+<p>تست‌ها لایه‌لایه طراحی شده‌اند تا هر شکست فقط یک علت ممکن داشته باشد:</p>
+<table>
+<thead>
+<tr>
+<th>لایه</th>
+<th>تست‌ها</th>
+<th>ایده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>الف) هر دستور به‌تنهایی</td>
+<td>T01 تا T20</td>
+<td>بین دستورها ۴ عدد <code>nop</code> گذاشته شده تا هیچ forwarding، stall یا flush‌ای دخالت نکند؛ اگر تستی در این لایه خراب شود، اشکال در خودِ دستور (ALU / ImmExtend / Controller) است.</td>
+</tr>
+<tr>
+<td>ب) مخاطره‌های داده</td>
+<td>T21 تا T32</td>
+<td>دستورهای وابسته با فاصلهٔ ۱، ۲ و ۳؛ forwarding از EX/MEM و MEM/WB، load-use، forwarding به branch و <code>JR</code>.</td>
+</tr>
+<tr>
+<td>ج) مخاطره‌های کنترلی</td>
+<td>T33 تا T39</td>
+<td>دستورهای مختلف (محاسباتی، <code>LW</code>، <code>SW</code>، پرش) در مسیر اشتباهِ بعد از branch و jump.</td>
+</tr>
+<tr>
+<td>د) برنامه‌های ترکیبی</td>
+<td>T00، T40 تا T45</td>
+<td>برنامه‌های واقعی (جمع آرایه، فیبوناچی، فراخوانی تابع، کپی حافظه).</td>
+</tr>
+</tbody>
+</table>
+<p>برای هر تست شکست‌خورده یک «تست شاهد» هم وجود دارد که فقط در همان یک شرط تفاوت دارد و درست کار می‌کند
+(مثلاً T28 برای T24–T26، T36 و T39 برای T34/T35/T37/T38 و T41 برای T40). این جفت‌ها اساس تحلیل علت هستند.</p>
+<hr />
+<h2>۳. فهرست همهٔ تست‌ها و نتیجه</h2>
+<table>
+<thead>
+<tr>
+<th>تست</th>
+<th>لایه</th>
+<th>هدف</th>
+<th>نتیجه</th>
+<th>باگ</th>
+<th>اختلاف‌ها (مشاهده‌شده ≠ مورد انتظار)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T00_sample_program</code></td>
+<td>د</td>
+<td>برنامهٔ نمونهٔ اسمبلر (جمع ۱ تا ۵ با حلقه)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T01_addi_addiu</code></td>
+<td>الف</td>
+<td><code>ADDI</code> / <code>ADDIU</code> (مثبت، منفی، سرریز)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T02_slti_sltiu</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SLTI</code> / <code>SLTIU</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T03_andi_ori_xori</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>ANDI</code> / <code>ORI</code> / <code>XORI</code> (zero-extend)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T04_lui</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>LUI</code></td>
+<td><strong>نادرست</strong></td>
+<td>۱</td>
+<td><code>$s0</code>، <code>$s1</code>، <code>$s2</code>، <code>$s3</code>، <code>$s5</code>، <code>$s6</code>، <code>$s7</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T05_add_sub</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>ADD</code> / <code>ADDU</code> / <code>SUB</code> / <code>SUBU</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T06_logic</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>AND</code> / <code>OR</code> / <code>XOR</code> / <code>NOR</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T07_slt_sltu</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SLT</code> / <code>SLTU</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T08_sll_sra</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SLL</code> / <code>SRA</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T09_srl</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SRL</code></td>
+<td><strong>نادرست</strong></td>
+<td>۲</td>
+<td><code>$t6</code>، <code>$t7</code>، <code>$s0</code>، <code>$s1</code>، <code>$s2</code>، <code>$s3</code>، <code>$s4</code>، <code>$s5</code>، …</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T10_sllv_srav</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SLLV</code> / <code>SRAV</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T11_srlv</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>SRLV</code></td>
+<td><strong>نادرست</strong></td>
+<td>۲</td>
+<td><code>$t6</code>، <code>$s0</code>، <code>$s1</code>، <code>$s2</code>، <code>$s3</code>، <code>$s4</code>، <code>$s5</code>، <code>$s6</code>، …</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T12_lw_sw</code></td>
+<td>الف</td>
+<td><code>LW</code> / <code>SW</code> با آفست مثبت و منفی</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T13_beq_bne</code></td>
+<td>الف</td>
+<td><code>BEQ</code> / <code>BNE</code> گرفته‌شده و گرفته‌نشده، رو به جلو و عقب</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T14_j_jal_jr</code></td>
+<td>الف</td>
+<td dir="ltr" style="text-align:right"><code>J</code> / <code>JAL</code> / <code>JR</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T15_jalr</code></td>
+<td>الف</td>
+<td><code>JALR</code> (مقصد پیش‌فرض و صریح)</td>
+<td><strong>نادرست</strong></td>
+<td>۴</td>
+<td><code>$a1</code>، <code>$t5</code>، <code>$ra</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T16_zero_register</code></td>
+<td>الف</td>
+<td>ثابت بودن <code>$zero</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T17_all_registers</code></td>
+<td>الف</td>
+<td>نوشتن و خواندن هر ۳۱ رجیستر</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T18_memory_sweep</code></td>
+<td>الف</td>
+<td>آدرس‌دهی هر ۱۰۲۴ کلمهٔ Data Memory</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T19_far_jumps</code></td>
+<td>الف</td>
+<td>پرش و branch در کل Instruction Memory</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T20_walking_bits</code></td>
+<td>الف</td>
+<td>آزمون بیت‌به‌بیت ALU و مقایسه‌گر branch</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T21_fwd_alu</code></td>
+<td>ب</td>
+<td>forwarding بین دستورهای ALU (فاصلهٔ ۱ و ۲ و ۳، <code>rs</code> و <code>rt</code>)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T22_fwd_store</code></td>
+<td>ب</td>
+<td>forwarding به <code>SW</code> (داده و پایه) و <code>SW</code> سپس <code>LW</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T23_fwd_zero</code></td>
+<td>ب</td>
+<td>عدم forwarding از <code>$zero</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T24_load_use_rs</code></td>
+<td>ب</td>
+<td>load-use روی <code>rs</code></td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$s1</code>، <code>$s4</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T25_load_use_rt</code></td>
+<td>ب</td>
+<td>load-use روی <code>rt</code></td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$s1</code>، <code>$s4</code>، <code>$s7</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T26_load_use_store</code></td>
+<td>ب</td>
+<td>load-use وقتی دستور وابسته <code>SW</code> یا <code>LW</code> است</td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$s0</code>، <code>$s1</code>، <code>$s2</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T27_load_use_branch</code></td>
+<td>ب</td>
+<td><code>LW</code> و بلافاصله branch وابسته</td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$s1</code>، <code>$s3</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T28_load_spaced</code></td>
+<td>ب</td>
+<td>شاهد: مصرف دادهٔ load با فاصلهٔ ۲ و ۳</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T29_load_zero_dep</code></td>
+<td>ب</td>
+<td><code>LW</code> با مقصد <code>$zero</code> (وابستگی کاذب)</td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$s0</code>، <code>$s3</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T30_branch_fwd</code></td>
+<td>ب</td>
+<td>forwarding به عملوندهای branch</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T31_jr_fwd</code></td>
+<td>ب</td>
+<td>forwarding به <code>JR</code> (از ALU و از load)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T32_jal_link_fwd</code></td>
+<td>ب</td>
+<td>استفادهٔ فوری از مقدار لینک <code>JAL</code></td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T33_flush_arith</code></td>
+<td>ج</td>
+<td>flush دستورهای محاسباتی، <code>LW</code> و branch بعد از branch و پرش</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T34_flush_store_after_branch</code></td>
+<td>ج</td>
+<td><code>SW</code> بلافاصله بعد از branch گرفته‌شده</td>
+<td><strong>نادرست</strong></td>
+<td>۵</td>
+<td><code>$s2</code>، <code>M[0]</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T35_flush_jump_after_branch</code></td>
+<td>ج</td>
+<td><code>J</code> / <code>JAL</code> / <code>JR</code> بلافاصله بعد از branch گرفته‌شده</td>
+<td><strong>نادرست</strong></td>
+<td>۶</td>
+<td><code>$s0</code>، <code>$s1</code>، <code>$s2</code>، <code>$s4</code>، <code>$s5</code>، <code>$s6</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T36_flush_second_slot</code></td>
+<td>ج</td>
+<td>شاهد: <code>SW</code> / پرش در جایگاه دوم، بعد از پرش و بعد از branch گرفته‌نشده</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T37_loop_then_halt</code></td>
+<td>ج</td>
+<td>حلقه و بلافاصله <code>halt</code></td>
+<td><strong>نادرست</strong></td>
+<td>۶</td>
+<td><code>$t0</code>، <code>$s0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T38_loop_then_store</code></td>
+<td>ج</td>
+<td>حلقه و بلافاصله <code>SW</code> (برنامهٔ نمونه با مقصد <code>M[8]</code>)</td>
+<td><strong>نادرست</strong></td>
+<td>۵</td>
+<td><code>$s2</code>، <code>M[0]</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T39_loop_then_nop</code></td>
+<td>ج</td>
+<td>شاهد: همان حلقه با یک <code>nop</code> بعد از branch</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T40_sum_array</code></td>
+<td>د</td>
+<td>جمع ۱۰ عنصر آرایه (نوشتار طبیعی)</td>
+<td><strong>نادرست</strong></td>
+<td>۳ و ۵</td>
+<td><code>$t0</code>، <code>$t2</code>، <code>$s0</code>، <code>M[0]</code>، <code>M[400]</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T41_sum_array_spaced</code></td>
+<td>د</td>
+<td>شاهد: همان جمع آرایه بدون دو الگوی معیوب</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T42_fibonacci</code></td>
+<td>د</td>
+<td>دنبالهٔ فیبوناچی و ذخیره در حافظه</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T43_function_call</code></td>
+<td>د</td>
+<td>فراخوانی تودرتوی تابع با <code>JAL</code> / <code>JR</code> و پشته</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right">—</td>
+<td dir="ltr" style="text-align:right">—</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T44_memcpy</code></td>
+<td>د</td>
+<td>کپی ۸ کلمه در حافظه (<code>LW</code> سپس <code>SW</code>)</td>
+<td><strong>نادرست</strong></td>
+<td>۳</td>
+<td><code>$t0</code>، <code>$t2</code>، <code>M[604]</code>، <code>M[608]</code>، <code>M[612]</code>، <code>M[616]</code>، <code>M[620]</code>، <code>M[624]</code>، …</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>T45_call_jalr</code></td>
+<td>د</td>
+<td>فراخوانی تابع با <code>JALR</code> و بازگشت با <code>JR</code></td>
+<td><strong>نادرست</strong></td>
+<td>۴</td>
+<td><code>$s0</code>، <code>$s1</code>، <code>$ra</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>۴. باگ‌های مربوط به خودِ دستورها (لایهٔ الف)</h2>
+<h3>۴.۱ باگ ۱ — <code>LUI</code> مقدار را شیفت نمی‌دهد</h3>
+<p><strong>تست شکست‌خورده:</strong> <code>T04_lui</code></p>
+<p><strong>برنامه (<code>TestCases/T04_lui/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        lui   $s0,0x1234         ; nop 4
+        lui   $s1,0xffff         ; nop 4
+        lui   $s2,0x8000         ; nop 4
+        lui   $s3,1              ; nop 4
+        lui   $s4,0              ; nop 4
+        lui   $s5,0x1234         ; nop 4
+        ori   $s5,$s5,0x5678     ; nop 4
+        lui   $s6,0x7fff         ; nop 4
+        lui   $s7,1              ; nop 4
+        ori   $s7,$s7,0x8000     ; nop 4
+        halt
+</code></pre>
+<p><strong>خروجی مورد انتظار و مشاهده‌شده (Register File در پایان شبیه‌سازی):</strong></p>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>12340000</code></td>
+<td dir="ltr" style="text-align:right"><code>00001234</code></td>
+</tr>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>ffff0000</code></td>
+<td dir="ltr" style="text-align:right"><code>0000ffff</code></td>
+</tr>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>80000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00008000</code></td>
+</tr>
+<tr>
+<td><code>$s3</code> (رجیستر 19)</td>
+<td dir="ltr" style="text-align:right"><code>00010000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+</tr>
+<tr>
+<td><code>$s5</code> (رجیستر 21)</td>
+<td dir="ltr" style="text-align:right"><code>12345678</code></td>
+<td dir="ltr" style="text-align:right"><code>0000567c</code></td>
+</tr>
+<tr>
+<td><code>$s6</code> (رجیستر 22)</td>
+<td dir="ltr" style="text-align:right"><code>7fff0000</code></td>
+<td dir="ltr" style="text-align:right"><code>00007fff</code></td>
+</tr>
+<tr>
+<td><code>$s7</code> (رجیستر 23)</td>
+<td dir="ltr" style="text-align:right"><code>00018000</code></td>
+<td dir="ltr" style="text-align:right"><code>00008001</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>تغییرات سیکل‌به‌سیکل Register File:</strong></p>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $s0=00001234
+  t=  112 ns  cycle   10:  $s1=0000ffff
+  t=  162 ns  cycle   15:  $s2=00008000
+  t=  212 ns  cycle   20:  $s3=00000001
+  t=  312 ns  cycle   30:  $s5=00001234
+  t=  362 ns  cycle   35:  $s5=0000567c
+  t=  412 ns  cycle   40:  $s6=00007fff
+  t=  462 ns  cycle   45:  $s7=00000001
+  t=  512 ns  cycle   50:  $s7=00008001
+</code></pre>
+<p><img alt="Register File در پایان تست T04" src="img/T04_lui_reg.png" /></p>
+<p><em>Register File در Memory List بعد از اجرای T04 (سطر ۱۶: <code>$s0..$s3</code>، سطر ۲۰: <code>$s4..$s7</code>).</em></p>
+<p><strong>شرح رفتار نادرست.</strong> در همهٔ موارد مقدار نوشته‌شده دقیقاً برابر <code>{16'b0, imm}</code> است، در حالی که باید
+<code>{imm, 16'b0}</code> باشد: <code>lui $s0,0x1234</code> مقدار <code>00001234</code> می‌دهد (به‌جای <code>12340000</code>)، <code>lui $s1,0xffff</code> مقدار
+<code>0000ffff</code> و <code>lui $s2,0x8000</code> مقدار <code>00008000</code>. مقدار sign-extend هم نشده است (<code>0000ffff</code> نه <code>ffffffff</code>).
+<code>$s5</code> و <code>$s7</code> نشان می‌دهند که الگوی رایج <code>lui</code> + <code>ori</code> برای ساختن ثابت ۳۲ بیتی هم خراب می‌شود:
+<code>0x1234 | 0x5678 = 0x567c</code> و <code>0x0001 | 0x8000 = 0x8001</code>. تنها مورد درست <code>lui $s4,0</code> است که چون نتیجهٔ درست و
+غلط هر دو صفرند چیزی را نشان نمی‌دهد.</p>
+<p><strong>تحلیل علت.</strong> زمان نوشتن و رجیستر مقصد درست است (هر <code>lui</code> دقیقاً در سیکل مورد انتظار، یعنی سیکل‌های
+۵، ۱۰، ۱۵ و …، رجیستر <code>rt</code> را می‌نویسد)؛ پس مسیر نوشتن (RegWrite، انتخاب مقصد، WB) سالم است و فقط <strong>مقدار</strong>
+غلط ساخته می‌شود. <code>ORI</code>، <code>ANDI</code> و <code>XORI</code> (T03) درست‌اند، پس zero-extend سالم است. نتیجهٔ مشاهده‌شده دقیقاً
+همان چیزی است که <code>ori rt,$zero,imm</code> تولید می‌کند. علت‌های محتمل:</p>
+<ul>
+<li>واحد <code>ImmExtend</code> برای <code>LUI</code> حالت «شیفت ۱۶ بیتی به چپ» را تولید نمی‌کند و همان zero-extend را بیرون می‌دهد؛</li>
+<li>یا <code>ALU</code> در عمل مخصوص <code>LUI</code> ورودی B را بدون شیفت عبور می‌دهد؛</li>
+<li>یا <code>Controller</code> برای opcode مربوط به <code>LUI</code> کد عمل ALU / نوع extend را مثل <code>ORI</code> تولید می‌کند
+  (چون فیلد <code>rs</code> در <code>LUI</code> صفر است، نتیجه همان <code>0 | imm</code> می‌شود).</li>
+</ul>
+<p>از بیرون نمی‌توان بین این سه تمایز گذاشت، ولی هر سه در مسیر «ساخت مقدار immediate برای <code>LUI</code>» قرار دارند.</p>
+<h3>۴.۲ باگ ۲ — جابه‌جا بودن عملوندها در <code>SRL</code> و <code>SRLV</code></h3>
+<p><strong>تست‌های شکست‌خورده:</strong> <code>T09_srl</code> و <code>T11_srlv</code></p>
+<p><strong>برنامه (<code>TestCases/T09_srl/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,0x7654   ; nop 4
+        addi  $t1,$zero,-1       ; nop 4
+        addi  $t2,$zero,-32768   ; nop 4
+        addi  $t3,$zero,2        ; nop 4
+        addi  $t4,$zero,0x100    ; nop 4
+        addi  $t5,$zero,0x41     ; nop 4
+        srl   $s0,$t0,1          ; nop 4     # 0x7654 &gt;&gt; 1
+        srl   $s1,$t0,4          ; nop 4     # 0x7654 &gt;&gt; 4
+        srl   $s2,$t0,0          ; nop 4     # 0x7654 &gt;&gt; 0
+        srl   $s3,$t1,1          ; nop 4     # zero is shifted in (logical)
+        srl   $s4,$t1,4          ; nop 4
+        srl   $s5,$t1,31         ; nop 4
+        srl   $s6,$t2,8          ; nop 4     # 0xffff8000 &gt;&gt; 8
+        srl   $s7,$t1,0          ; nop 4
+        srl   $t6,$t3,12         ; nop 4     # 2 &gt;&gt; 12 = 0
+        srl   $t7,$t4,4          ; nop 4     # 0x100 &gt;&gt; 4 = 0x10
+        srl   $t8,$t5,6          ; nop 4     # 0x41 &gt;&gt; 6 = 1
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$t6</code> (رجیستر 14)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000003</code></td>
+</tr>
+<tr>
+<td><code>$t7</code> (رجیستر 15)</td>
+<td dir="ltr" style="text-align:right"><code>00000010</code></td>
+<td dir="ltr" style="text-align:right"><code>00000004</code></td>
+</tr>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>00003b2a</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>00000765</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>00007654</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s3</code> (رجیستر 19)</td>
+<td dir="ltr" style="text-align:right"><code>7fffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s4</code> (رجیستر 20)</td>
+<td dir="ltr" style="text-align:right"><code>0fffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s5</code> (رجیستر 21)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s6</code> (رجیستر 22)</td>
+<td dir="ltr" style="text-align:right"><code>00ffff80</code></td>
+<td dir="ltr" style="text-align:right"><code>00000008</code></td>
+</tr>
+<tr>
+<td><code>$s7</code> (رجیستر 23)</td>
+<td dir="ltr" style="text-align:right"><code>ffffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$t8</code> (رجیستر 24)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000003</code></td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Register File در پایان تست T09" src="img/T09_srl_reg.png" /></p>
+<p><em>Register File بعد از T09: سطر ۸ مقدارهای اولیهٔ <code>$t0..$t3</code>، سطر ۱۲ <code>$t4,$t5</code> و نتیجه‌های <code>$t6=3</code>، <code>$t7=4</code>،
+سطر ۲۰ <code>$s6=8</code> و سطر ۲۴ <code>$t8=3</code>.</em></p>
+<p><strong>برنامه (<code>TestCases/T11_srlv/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,0x7654   ; nop 4
+        addi  $t1,$zero,-1       ; nop 4
+        addi  $t2,$zero,-32768   ; nop 4
+        addi  $t3,$zero,1        ; nop 4
+        addi  $t4,$zero,8        ; nop 4
+        addi  $t5,$zero,36       ; nop 4
+        srlv  $s0,$t0,$t3        ; nop 4     # 0x7654 &gt;&gt; 1
+        srlv  $s1,$t0,$t4        ; nop 4     # 0x7654 &gt;&gt; 8
+        srlv  $s2,$t1,$t3        ; nop 4     # 0xffffffff &gt;&gt; 1
+        srlv  $s3,$t1,$t4        ; nop 4     # 0xffffffff &gt;&gt; 8
+        srlv  $s4,$t2,$t4        ; nop 4     # 0xffff8000 &gt;&gt; 8
+        srlv  $s5,$t1,$t5        ; nop 4     # 0xffffffff &gt;&gt; 4
+        srlv  $s6,$t0,$t5        ; nop 4     # 0x7654 &gt;&gt; 4
+        srlv  $s7,$t0,$zero      ; nop 4     # &gt;&gt; 0
+        srlv  $t6,$t3,$t0        ; nop 4     # 1 &gt;&gt; (0x7654 &amp; 31 = 20) = 0
+        srlv  $t7,$t0,$t0        ; nop 4     # 0x7654 &gt;&gt; 20 = 0
+        srlv  $t8,$t3,$t5        ; nop 4     # 1 &gt;&gt; 4 = 0
+        srlv  $t9,$t3,$t4        ; nop 4     # 1 &gt;&gt; 8 = 0
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$t6</code> (رجیستر 14)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00003b2a</code></td>
+</tr>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>00003b2a</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>00000076</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>7fffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s3</code> (رجیستر 19)</td>
+<td dir="ltr" style="text-align:right"><code>00ffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s4</code> (رجیستر 20)</td>
+<td dir="ltr" style="text-align:right"><code>00ffff80</code></td>
+<td dir="ltr" style="text-align:right"><code>00000008</code></td>
+</tr>
+<tr>
+<td><code>$s5</code> (رجیستر 21)</td>
+<td dir="ltr" style="text-align:right"><code>0fffffff</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s6</code> (رجیستر 22)</td>
+<td dir="ltr" style="text-align:right"><code>00000765</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s7</code> (رجیستر 23)</td>
+<td dir="ltr" style="text-align:right"><code>00007654</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$t8</code> (رجیستر 24)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000012</code></td>
+</tr>
+<tr>
+<td><code>$t9</code> (رجیستر 25)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000004</code></td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Register File در پایان تست T11" src="img/T11_srlv_reg.png" /></p>
+<p><em>Register File بعد از T11: سطر ۱۲ <code>$t6=3b2a</code>، سطر ۲۰ <code>$s4=8</code> و سطر ۲۴ <code>$t8=12</code>، <code>$t9=4</code>؛ بقیهٔ نتیجه‌ها صفرند.</em></p>
+<p><strong>شرح رفتار نادرست.</strong> نتیجه‌ها تصادفی نیستند؛ همهٔ ۲۳ مقدار مشاهده‌شده در این دو تست با یک قاعده توضیح
+داده می‌شوند:</p>
+<ul>
+<li><code>SRL</code>: به‌جای <code>rt &gt;&gt; shamt</code> مقدار <code>shamt &gt;&gt; (rt &amp; 31)</code> نوشته می‌شود؛</li>
+<li><code>SRLV</code>: به‌جای <code>rt &gt;&gt; (rs &amp; 31)</code> مقدار <code>rs &gt;&gt; (rt &amp; 31)</code> نوشته می‌شود.</li>
+</ul>
+<p>یعنی «مقدارِ شیفت» نقش داده را گرفته و ۵ بیت پایینِ داده نقش مقدار شیفت را. چند نمونه:</p>
+<table>
+<thead>
+<tr>
+<th>دستور</th>
+<th>مقدار <code>rt</code></th>
+<th>مقدار شیفت</th>
+<th>مورد انتظار</th>
+<th>مشاهده‌شده</th>
+<th>«مقدار شیفت» <code>&gt;&gt;</code> (<code>rt</code> &amp; 31)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srl $s6,$t2,8</code></td>
+<td dir="ltr" style="text-align:right"><code>ffff8000</code></td>
+<td dir="ltr" style="text-align:right">8</td>
+<td dir="ltr" style="text-align:right"><code>00ffff80</code></td>
+<td dir="ltr" style="text-align:right"><code>00000008</code></td>
+<td dir="ltr" style="text-align:right">8 &gt;&gt; 0 = 8</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srl $t6,$t3,12</code></td>
+<td dir="ltr" style="text-align:right"><code>00000002</code></td>
+<td dir="ltr" style="text-align:right">12</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000003</code></td>
+<td dir="ltr" style="text-align:right">12 &gt;&gt; 2 = 3</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srl $t7,$t4,4</code></td>
+<td dir="ltr" style="text-align:right"><code>00000100</code></td>
+<td dir="ltr" style="text-align:right">4</td>
+<td dir="ltr" style="text-align:right"><code>00000010</code></td>
+<td dir="ltr" style="text-align:right"><code>00000004</code></td>
+<td dir="ltr" style="text-align:right">4 &gt;&gt; 0 = 4</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srl $t8,$t5,6</code></td>
+<td dir="ltr" style="text-align:right"><code>00000041</code></td>
+<td dir="ltr" style="text-align:right">6</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000003</code></td>
+<td dir="ltr" style="text-align:right">6 &gt;&gt; 1 = 3</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srl $s0,$t0,1</code></td>
+<td dir="ltr" style="text-align:right"><code>00007654</code></td>
+<td dir="ltr" style="text-align:right">1</td>
+<td dir="ltr" style="text-align:right"><code>00003b2a</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right">1 &gt;&gt; 20 = 0</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srlv $s4,$t2,$t4</code></td>
+<td dir="ltr" style="text-align:right"><code>ffff8000</code></td>
+<td dir="ltr" style="text-align:right"><code>$t4</code> = 8</td>
+<td dir="ltr" style="text-align:right"><code>00ffff80</code></td>
+<td dir="ltr" style="text-align:right"><code>00000008</code></td>
+<td dir="ltr" style="text-align:right">8 &gt;&gt; 0 = 8</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srlv $t6,$t3,$t0</code></td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>$t0</code> = <code>7654</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00003b2a</code></td>
+<td dir="ltr" style="text-align:right"><code>7654</code> &gt;&gt; 1 = <code>3b2a</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srlv $t8,$t3,$t5</code></td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>$t5</code> = 36</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000012</code></td>
+<td dir="ltr" style="text-align:right">36 &gt;&gt; 1 = 18</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>srlv $t9,$t3,$t4</code></td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>$t4</code> = 8</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000004</code></td>
+<td dir="ltr" style="text-align:right">8 &gt;&gt; 1 = 4</td>
+</tr>
+</tbody>
+</table>
+<p>بیشتر نتیجه‌ها صفر می‌شوند چون مقدار شیفت عدد کوچکی است و با چند بیت شیفت صفر می‌شود. تنها مقدار «درست»
+در T11 یعنی <code>$t7</code> (<code>srlv $t7,$t0,$t0</code>) تصادفی است، چون هر دو عملوند یکی هستند.</p>
+<p><strong>تحلیل علت.</strong> <code>SLL</code> و <code>SRA</code> (T08) و <code>SLLV</code> و <code>SRAV</code> (T10) با همان عملوندها کاملاً درست کار می‌کنند؛ پس
+رسیدن <code>shamt</code> / <code>rs</code> به ALU، انتخاب بین <code>shamt</code> و <code>rs</code> و ۵ بیتی کردن مقدار شیفت سالم است و اشکال فقط به
+عمل «شیفت منطقی به راست» مربوط می‌شود. چون <code>SRL</code> و <code>SRLV</code> دقیقاً یک الگوی خطا دارند، هر دو یک ریشه دارند:
+به احتمال زیاد در <code>ALU</code> برای این عمل <code>A &gt;&gt; B[4:0]</code> نوشته شده به‌جای <code>B &gt;&gt; A[4:0]</code>. احتمال ضعیف‌تر این
+است که <code>Controller</code> فقط برای این دو function code ورودی‌های ALU را برعکس انتخاب کند.</p>
+<h3>۴.۳ باگ ۴ — <code>JALR</code> آدرس بازگشت را نمی‌نویسد</h3>
+<p><strong>تست‌های شکست‌خورده:</strong> <code>T15_jalr</code> و <code>T45_call_jalr</code></p>
+<p><strong>برنامه (<code>TestCases/T15_jalr/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t2,$zero,T3
+        addi  $t4,$zero,T5
+        addi  $t6,$zero,T7
+        nop 3
+        jalr  $t2                # link in $ra
+        addi  $s0,$zero,0xbad    # skipped
+T3:     addi  $s1,$zero,1
+        nop 4
+        jalr  $a1,$t4            # link in $a1
+        addi  $s2,$zero,0xbad    # skipped
+T5:     addi  $s3,$zero,3
+        nop 4
+        jalr  $t5,$t6            # link in $t5
+        addi  $s4,$zero,0xbad    # skipped
+T7:     addi  $s5,$zero,5
+        nop 4
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$a1</code> (رجیستر 5)</td>
+<td dir="ltr" style="text-align:right"><code>00000038</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$t5</code> (رجیستر 13)</td>
+<td dir="ltr" style="text-align:right"><code>00000054</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$ra</code> (رجیستر 31)</td>
+<td dir="ltr" style="text-align:right"><code>0000001c</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>تغییرات سیکل‌به‌سیکل Register File:</strong></p>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $t2=00000020
+  t=   72 ns  cycle    6:  $t4=0000003c
+  t=   82 ns  cycle    7:  $t6=00000058
+  t=  142 ns  cycle   13:  $s1=00000001
+  t=  212 ns  cycle   20:  $s3=00000003
+  t=  282 ns  cycle   27:  $s5=00000005
+</code></pre>
+<p><img alt="Register File در پایان تست T15" src="img/T15_jalr_reg.png" /></p>
+<p><em>Register File بعد از T15: <code>$ra</code> (آخرین خانهٔ سطر ۲۸)، <code>$a1</code> (خانهٔ دوم سطر ۴) و <code>$t5</code> (خانهٔ دوم سطر ۱۲) صفر
+مانده‌اند، ولی <code>$s1=1</code>، <code>$s3=3</code> و <code>$s5=5</code> نوشته شده‌اند.</em></p>
+<p><strong>شرح رفتار نادرست.</strong> هر سه <code>jalr</code> پرش را درست انجام می‌دهند: دستورهای مقصد اجرا شده‌اند
+(<code>$s1=1</code>، <code>$s3=3</code>، <code>$s5=5</code>) و دستورِ بعد از <code>jalr</code> هم درست دور ریخته شده است (<code>$s0</code>، <code>$s2</code>، <code>$s4</code> صفر
+مانده‌اند). اما رجیستر لینک هیچ‌وقت نوشته نمی‌شود؛ نه در حالت پیش‌فرض (<code>jalr $t2</code> ← <code>$ra</code>) و نه با مقصد
+صریح (<code>jalr $a1,$t4</code> و <code>jalr $t5,$t6</code>). در نمونه‌برداری سیکل‌به‌سیکل هم هیچ تغییری در این سه رجیستر دیده
+نمی‌شود، پس مقدار لینک «غلط» نیست بلکه اصلاً نوشته نمی‌شود.</p>
+<p>پیامد آن در یک برنامهٔ واقعی در T45 دیده می‌شود:</p>
+<p><strong>برنامه (<code>TestCases/T45_call_jalr/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $a0,$zero,5
+        addi  $s1,$zero,0
+        addi  $t0,$zero,dbl      # function pointer
+        nop
+        jalr  $t0                # 0x10 -&gt; $ra = 0x14
+        add   $s0,$v0,$zero      # return point
+        addi  $s1,$s1,1
+        nop 4
+        halt
+dbl:    add   $v0,$a0,$a0
+        nop 2
+        jr    $ra
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>0000000a</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$ra</code> (رجیستر 31)</td>
+<td dir="ltr" style="text-align:right"><code>00000014</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p>تابع <code>dbl</code> اجرا می‌شود (<code>$v0 = 0000000a</code> در سیکل ۱۱)، ولی چون <code>$ra</code> صفر مانده، <code>jr $ra</code> به آدرس صفر
+برمی‌گردد و برنامه تا پایان شبیه‌سازی از اول تکرار می‌شود؛ کدِ بعد از فراخوانی (<code>$s0</code>، <code>$s1</code>) هرگز اجرا
+نمی‌شود. همین برنامه با <code>jal</code> (تست T43) کاملاً درست است.</p>
+<p><strong>تحلیل علت.</strong> <code>JAL</code> لینک را درست می‌نویسد (T14، T32، T43)، پس مسیر دادهٔ <code>PC+4</code> تا مرحلهٔ WB وجود دارد
+و سالم است. <code>JR</code> هم درست است، پس مسیر پرش از طریق رجیستر سالم است. بنابراین اشکال در سیگنال‌های کنترلی
+مخصوص <code>JALR</code> است:</p>
+<ul>
+<li><code>Controller</code> برای function code مربوط به <code>JALR</code> سیگنال <code>RegWrite</code> (یا انتخاب «لینک» به‌عنوان دادهٔ
+  نوشتنی) را فعال نمی‌کند — یعنی عملاً <code>JALR</code> مثل <code>JR</code> دیکود می‌شود؛</li>
+<li>یا رجیستر مقصد اشتباه انتخاب می‌شود (مثلاً فیلد <code>rt</code> که در <code>JALR</code> صفر است به‌جای <code>rd</code>)، که در این
+  صورت نوشتن روی <code>$zero</code> انجام و بی‌اثر می‌شود.</li>
+</ul>
+<p>هر دو حالت از بیرون یک شکل دیده می‌شوند.</p>
+<hr />
+<h2>۵. باگ مخاطرهٔ داده (لایهٔ ب)</h2>
+<h3>۵.۱ باگ ۳ — حذف یک دستور بعد از توقفِ load-use</h3>
+<p><strong>تست‌های شکست‌خورده:</strong> <code>T24_load_use_rs</code>، <code>T25_load_use_rt</code>، <code>T26_load_use_store</code>، <code>T27_load_use_branch</code>،
+<code>T29_load_zero_dep</code> (و برنامه‌های ترکیبی T40 و T44)</p>
+<p><strong>برنامه (<code>TestCases/T24_load_use_rs/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        lw    $t0,4($zero)       # 7
+        add   $s0,$t0,$zero      # 7   &lt;- dependent instruction (rs)
+        addi  $s1,$zero,0x11     #     &lt;- first instruction after the dependent one
+        addi  $s2,$zero,0x22
+        nop 4
+        lw    $t1,8($zero)       # 0x17
+        addi  $s3,$t1,1          # 0x18 &lt;- dependent instruction (rs, I-type)
+        addi  $s4,$zero,0x44
+        addi  $s5,$zero,0x55
+        nop 4
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>00000011</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s4</code> (رجیستر 20)</td>
+<td dir="ltr" style="text-align:right"><code>00000044</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>تغییرات سیکل‌به‌سیکل Register File:</strong></p>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $t0=00000007
+  t=   82 ns  cycle    7:  $s0=00000007
+  t=   92 ns  cycle    8:  $s2=00000022
+  t=  142 ns  cycle   13:  $t1=00000017
+  t=  162 ns  cycle   15:  $s3=00000018
+  t=  172 ns  cycle   16:  $s5=00000055
+</code></pre>
+<p><img alt="Register File در پایان تست T24" src="img/T24_load_use_rs_reg.png" /></p>
+<p><em>Register File بعد از T24 (سطر ۱۶: <code>$s0=7</code>، <code>$s1=0</code>، <code>$s2=22</code>، <code>$s3=18</code> و سطر ۲۰: <code>$s4=0</code>، <code>$s5=55</code>).</em></p>
+<p><strong>شرح رفتار نادرست.</strong> دستور وابسته مقدار درست را می‌گیرد (<code>$s0 = 7</code> و <code>$s3 = 18</code>)، یعنی حباب و forwarding
+از MEM/WB درست کار می‌کنند. اما <strong>اولین دستورِ بعد از دستور وابسته اجرا نمی‌شود</strong> (<code>$s1</code> و <code>$s4</code> صفر
+مانده‌اند) و دستورهای بعدی دوباره درست‌اند (<code>$s2</code>، <code>$s5</code>).</p>
+<p>زمان‌بندی نشان می‌دهد چه اتفاقی افتاده است: <code>lw</code> دستور شمارهٔ ۰ است و <code>$t0</code> در سیکل ۵ نوشته می‌شود؛
+<code>add $s0</code> (دستور ۱) به‌جای سیکل ۶ در سیکل ۷ نوشته می‌شود (یک سیکل توقف، درست)؛ <code>addi $s2</code> (دستور ۳) در
+سیکل ۸ نوشته می‌شود. در یک پردازندهٔ سالم باید <code>$s1</code> در سیکل ۸ و <code>$s2</code> در سیکل ۹ نوشته می‌شد. یعنی <code>$s2</code>
+دقیقاً در زمانی رسیده که اگر اصلاً توقفی نبود می‌رسید (۳ + ۵ = ۸): <strong>واکشی دستورها در سیکل توقف متوقف
+نشده است</strong>. دستور وابسته در IF/ID نگه داشته شده و همزمان PC جلو رفته، پس دستوری که در همان سیکل واکشی
+شده بود (دستور ۲) هیچ‌وقت وارد IF/ID نشده و از بین رفته است.</p>
+<p><strong>دامنهٔ خطا</strong> (از تست‌های T25 تا T29):</p>
+<table>
+<thead>
+<tr>
+<th>تست</th>
+<th>دستورِ بلافاصله بعد از <code>LW</code></th>
+<th>نتیجهٔ دستور وابسته</th>
+<th>دستور حذف‌شده</th>
+<th>مورد انتظار ← مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td dir="ltr" style="text-align:right">T24</td>
+<td><code>add $s0,$t0,$zero</code> (وابستگی روی <code>rs</code>)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right"><code>addi $s1,$zero,0x11</code></td>
+<td dir="ltr" style="text-align:right"><code>$s1</code>: <code>11</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T24</td>
+<td><code>addi $s3,$t1,1</code> (I-type، <code>rs</code>)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right"><code>addi $s4,$zero,0x44</code></td>
+<td dir="ltr" style="text-align:right"><code>$s4</code>: <code>44</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T25</td>
+<td><code>add $s0,$zero,$t0</code> و <code>sub $s3,$zero,$t1</code> (<code>rt</code>)</td>
+<td>درست</td>
+<td>دستور بعدی</td>
+<td><code>$s1</code>: <code>11</code> ← <code>0</code> ، <code>$s4</code>: <code>44</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T25</td>
+<td><code>add $s6,$t2,$t2</code> (<code>rs</code> و <code>rt</code>)</td>
+<td>درست</td>
+<td>دستور بعدی</td>
+<td dir="ltr" style="text-align:right"><code>$s7</code>: <code>77</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T26</td>
+<td><code>sw $t5,400($zero)</code> (دادهٔ store)</td>
+<td>درست (<code>M[400]=4e</code>)</td>
+<td dir="ltr" style="text-align:right"><code>addi $s0,$zero,0x11</code></td>
+<td dir="ltr" style="text-align:right"><code>$s0</code>: <code>11</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T26</td>
+<td><code>sw $t1,412($t6)</code> (پایهٔ store)</td>
+<td>درست (<code>M[452]=123</code>)</td>
+<td dir="ltr" style="text-align:right"><code>addi $s1,$zero,0x22</code></td>
+<td dir="ltr" style="text-align:right"><code>$s1</code>: <code>22</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T26</td>
+<td><code>lw $t8,0($t7)</code> (پایهٔ load)</td>
+<td>درست (<code>$t8=5a</code>)</td>
+<td dir="ltr" style="text-align:right"><code>addi $s2,$zero,0x33</code></td>
+<td dir="ltr" style="text-align:right"><code>$s2</code>: <code>33</code> ← <code>0</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T27</td>
+<td><code>bne $t2,$t0,A2</code> و <code>beq $t4,$zero,A4</code> (گرفته‌نشده)</td>
+<td>درست</td>
+<td dir="ltr" style="text-align:right"><code>addi $s1,$zero,0x10</code></td>
+<td><code>$s1</code>، <code>$s3</code>: <code>111</code> ← <code>101</code></td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right">T29</td>
+<td><code>lw $zero,…</code> و بعد <code>nop</code> یا <code>addi $s2,$zero,3</code></td>
+<td dir="ltr" style="text-align:right">—</td>
+<td>دستور بعدی</td>
+<td><code>$s0</code>: <code>1</code> ← <code>0</code> ، <code>$s3</code>: <code>4</code> ← <code>0</code></td>
+</tr>
+</tbody>
+</table>
+<p>چند نکته:</p>
+<ul>
+<li>در T27 وقتی branch وابسته <strong>گرفته می‌شود</strong> نتیجهٔ نهایی درست است، چون دستور حذف‌شده به هر حال در مسیر
+  اشتباه بوده است. وقتی branch به مقدار load‌شده وابسته نیست (<code>bne $t0,$zero,A3</code>) هم مشکلی نیست.</li>
+<li>T29 نشان می‌دهد واحد تشخیص مخاطره رجیستر <code>$zero</code> را استثنا نمی‌کند: <code>lw $zero,…</code> که بعدش دستوری با فیلد
+  <code>rs</code> یا <code>rt</code> برابر صفر بیاید (حتی <code>nop</code>) هم باعث توقف می‌شود. در یک طرح سالم این توقفِ اضافه فقط یک سیکل
+  هزینه دارد و در نتیجه دیده نمی‌شود، اما در این پردازنده همراه با حذف یک دستور است. این مورد را باگ
+  جداگانه حساب نکرده‌ایم، چون نتیجهٔ نادرستِ آن از همان باگ ۳ می‌آید.</li>
+<li><strong>تست شاهد T28:</strong> همان <code>LW</code>ها وقتی مصرف‌کننده با فاصلهٔ ۲ یا ۳ بیاید (یک دستور نامرتبط یا <code>nop</code> در بین)
+  همگی درست‌اند؛ پس forwarding دادهٔ load از MEM/WB و bypass داخل Register File سالم است و اشکال فقط
+  مربوط به سیکل توقف است.</li>
+</ul>
+<p><strong>تحلیل علت.</strong> سه کار باید هنگام load-use انجام شود: (۱) تبدیل ID/EX به حباب، (۲) نگه‌داشتن IF/ID،
+(۳) نگه‌داشتن PC. شواهد نشان می‌دهند (۱) و (۲) انجام می‌شوند و (۳) انجام نمی‌شود. پس علت محتمل:</p>
+<ul>
+<li><code>HazardUnit</code> سیگنال توقف PC (<code>PCWrite</code> / <code>StallF</code>) را در load-use تولید نمی‌کند (یا با قطبیت غلط)؛</li>
+<li>یا این سیگنال در مرحلهٔ <code>IF</code> به enable رجیستر PC وصل نشده است.</li>
+</ul>
+<p>این فرض که «PC نگه داشته می‌شود ولی IF/ID بعد از توقف flush می‌شود» با زمان‌بندی جور نیست، چون در آن
+صورت <code>$s2</code> باید یک سیکل دیرتر (سیکل ۹) نوشته می‌شد.</p>
+<hr />
+<h2>۶. باگ‌های مخاطرهٔ کنترلی (لایهٔ ج)</h2>
+<p>از تست‌های سالم T13 و T33 معلوم است که branch شرطی در مرحلهٔ EX تصمیم‌گیری می‌شود (دو دستور بعدی
+دور ریخته می‌شوند و branch گرفته‌شده دو سیکل هزینه دارد) و <code>J</code>/<code>JAL</code>/<code>JR</code>/<code>JALR</code> در مرحلهٔ ID (یک دستور
+دور ریخته می‌شود). هر دو باگ این بخش به <strong>دستوری که هنگام گرفته‌شدن branch در مرحلهٔ ID است</strong> (یعنی
+دستورِ بلافاصله بعد از branch) مربوط می‌شوند.</p>
+<h3>۶.۱ باگ ۵ — <code>SW</code> در مسیر اشتباه، <code>M[0]</code> را صفر می‌کند</h3>
+<p><strong>تست‌های شکست‌خورده:</strong> <code>T34_flush_store_after_branch</code> و <code>T38_loop_then_store</code> (و T40)</p>
+<p><strong>برنامه (<code>TestCases/T34_flush_store_after_branch/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,0x111
+        addi  $t1,$zero,12
+        nop 4
+        beq   $zero,$zero,L1     # taken
+        sw    $t0,8($t1)         # wrong path (would write M[20])
+        sw    $t0,12($t1)        # wrong path (would write M[24])
+L1:     addi  $s0,$zero,1
+        nop 4
+        bne   $t0,$zero,L2       # taken
+        sw    $t0,400($zero)     # wrong path (would write M[400])
+L2:     addi  $s1,$zero,2
+        nop 4
+        lw    $s2,0($zero)       # M[0] must still be 0x22
+        nop 4
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[0]</code> (کلمهٔ 0 حافظهٔ داده، مقدار اولیه <code>00000022</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>تغییرات سیکل‌به‌سیکل:</strong></p>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $t0=00000111
+  t=   72 ns  cycle    6:  $t1=0000000c
+  t=  122 ns  cycle   11:  M[0]=00000000
+  t=  152 ns  cycle   14:  $s0=00000001
+  t=  232 ns  cycle   22:  $s1=00000002
+</code></pre>
+<p><img alt="Data Memory در پایان تست T34" src="img/T34_flush_store_after_branch_mem.png" /></p>
+<p><em>Data Memory بعد از T34: خانهٔ صفر <code>00000000</code> شده (مقدار اولیه <code>00000022</code>)؛ خانه‌های ۵ و ۶ (<code>M[20]=3e</code> و
+<code>M[24]=4e</code>) دست‌نخورده‌اند.</em></p>
+<p><strong>شرح رفتار نادرست.</strong> هیچ‌کدام از سه <code>sw</code> نباید اجرا شوند و Data Memory باید دست‌نخورده بماند. خانه‌های
+هدفِ این <code>sw</code>ها واقعاً هم تغییر نکرده‌اند (<code>M[20]</code>، <code>M[24]</code> و <code>M[400]</code> مقدار اولیه را دارند)، اما <code>M[0]</code> از
+<code>00000022</code> به <code>00000000</code> تغییر کرده است؛ در حالی که هیچ دستوری در برنامه به آدرس صفر چیزی نمی‌نویسد و
+مقدار <code>$t0</code> هم <code>111</code> است نه صفر. نوشتن در سیکل ۱۱ انجام شده، یعنی دقیقاً زمانی که <code>sw</code>ِ بعد از اولین
+<code>beq</code> (دستور شمارهٔ ۷) اگر دور ریخته نمی‌شد به مرحلهٔ MEM می‌رسید (۷ + ۴ = ۱۱).</p>
+<p>پس دستور <code>sw</code> «نیمه‌کاره» دور ریخته شده است: آدرس و دادهٔ آن صفر شده‌اند، ولی خودِ عمل نوشتن در حافظه
+انجام شده و عملاً یک <code>sw $zero,0($zero)</code> اجرا شده است.</p>
+<p><strong>شرایط دقیق بروز</strong> (تست شاهد T36 که کاملاً درست است):</p>
+<ul>
+<li>فقط برای <code>sw</code>ی که <strong>بلافاصله</strong> بعد از branch گرفته‌شده است؛ <code>sw</code> در جایگاه دوم بعد از branch درست دور
+  ریخته می‌شود (<code>M[404]</code> و <code>M[0]</code> در T36 تغییر نمی‌کنند).</li>
+<li>بعد از <code>J</code>، <code>JAL</code> و <code>JR</code> رخ نمی‌دهد (<code>M[408]</code>، <code>M[412]</code> و <code>M[0]</code> در T36 دست‌نخورده‌اند).</li>
+<li>بعد از branch گرفته‌نشده <code>sw</code> به‌طور عادی و درست اجرا می‌شود (<code>M[440]=111</code> در T36).</li>
+<li>دستورهای محاسباتی و <code>LW</code> در همان جایگاه درست دور ریخته می‌شوند (T33).</li>
+</ul>
+<p><strong>چرا برنامهٔ نمونه (T00) این باگ را نشان نمی‌دهد؟</strong> در برنامهٔ نمونهٔ اسمبلر بعد از <code>bne</code> حلقه یک
+<code>sw $s0,0($zero)</code> قرار دارد. نمونه‌برداری سیکل‌به‌سیکل T00 نشان می‌دهد که باگ در آنجا هم رخ می‌دهد
+(<code>M[0]=00000000</code> در سیکل ۹، بعد از اولین دور حلقه)، اما برنامه در پایان خودش <code>M[0]=0000000f</code> را می‌نویسد
+(سیکل ۲۹) و اثر باگ پوشانده می‌شود. در T38 همان برنامه فقط با تغییر مقصد store به <code>M[8]</code> اجرا شده است:</p>
+<p><strong>برنامه (<code>TestCases/T38_loop_then_store/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,5
+        addi  $s0,$zero,0
+loop:   add   $s0,$s0,$t0
+        addi  $t0,$t0,-1
+        bne   $t0,$zero,loop
+        sw    $s0,8($zero)       # M[8] = 15
+        lw    $s1,4($zero)       # 7
+        nop
+        lw    $s2,0($zero)       # M[0] must still be 0x22
+        nop 4
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[0]</code> (کلمهٔ 0 حافظهٔ داده، مقدار اولیه <code>00000022</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Data Memory در پایان تست T38" src="img/T38_loop_then_store_mem.png" /></p>
+<p><em>Data Memory بعد از T38: خانهٔ صفر <code>00000000</code> و خانهٔ ۲ (<code>M[8]</code>) برابر <code>0000000f</code>.</em></p>
+<p><code>M[8]=0000000f</code> و <code>$s0</code> درست‌اند، ولی <code>M[0]</code> در سیکل ۹ صفر شده و <code>lw $s2,0($zero)</code> مقدار صفر می‌خواند.
+در تست شاهد T39 فقط یک <code>nop</code> بین <code>bne</code> و <code>sw</code> گذاشته شده و همه‌چیز درست است.</p>
+<p><strong>تحلیل علت.</strong> وقتی branch در EX گرفته می‌شود، دستورِ مرحلهٔ ID باید هنگام ورود به ID/EX به حباب تبدیل
+شود. صفر بودن آدرس و داده نشان می‌دهد این پاک‌سازی انجام می‌شود (مقدار رجیسترها، immediate و شمارهٔ
+رجیسترها صفر شده‌اند)، اما بیت کنترلی <code>MemWrite</code> پاک نمی‌شود. علت‌های محتمل:</p>
+<ul>
+<li>در رجیستر خط‌لولهٔ <code>ID/EX</code> (یا مالتی‌پلکسری که هنگام flush سیگنال‌های کنترلی را صفر می‌کند) سیگنال
+  <code>MemWrite</code> از فهرست سیگنال‌هایی که با flush صفر می‌شوند جا افتاده است؛</li>
+<li>یا سیگنال flush مربوط به branch به بخش کنترلیِ این رجیستر به‌طور کامل اعمال نمی‌شود.</li>
+</ul>
+<p>اینکه در flushِ ناشی از <code>J</code>/<code>JAL</code>/<code>JR</code> (که روی IF/ID اعمال می‌شود) مشکلی نیست، با همین تحلیل سازگار
+است: در آن حالت دستور پیش از دیکود شدن به <code>nop</code> تبدیل می‌شود و اصلاً <code>MemWrite</code> تولید نمی‌شود.</p>
+<h3>۶.۲ باگ ۶ — پرشِ مسیر اشتباه بعد از branch گرفته‌شده اجرا می‌شود</h3>
+<p><strong>تست‌های شکست‌خورده:</strong> <code>T35_flush_jump_after_branch</code> و <code>T37_loop_then_halt</code></p>
+<p><strong>برنامه (<code>TestCases/T35_flush_jump_after_branch/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t1,$zero,BAD3     # target register of the wrong-path JR
+        nop 4
+        beq   $zero,$zero,OK1    # taken
+        j     BAD1               # wrong path
+OK1:    addi  $s0,$zero,1        # correct path
+C2:     nop 4
+        bne   $t1,$zero,OK2      # taken
+        jal   BAD2               # wrong path
+OK2:    addi  $s1,$zero,2        # correct path
+C3:     nop 4
+        beq   $t1,$t1,OK3        # taken
+        jr    $t1                # wrong path
+OK3:    addi  $s2,$zero,3        # correct path
+C4:     nop 4
+        halt
+BAD1:   addi  $s4,$zero,0xbad    # reached only if the wrong-path J is executed
+        j     C2
+BAD2:   addi  $s5,$zero,0xbad    # reached only if the wrong-path JAL is executed
+        j     C3
+BAD3:   addi  $s6,$zero,0xbad    # reached only if the wrong-path JR is executed
+        j     C4
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s1</code> (رجیستر 17)</td>
+<td dir="ltr" style="text-align:right"><code>00000002</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s2</code> (رجیستر 18)</td>
+<td dir="ltr" style="text-align:right"><code>00000003</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s4</code> (رجیستر 20)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000bad</code></td>
+</tr>
+<tr>
+<td><code>$s5</code> (رجیستر 21)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000bad</code></td>
+</tr>
+<tr>
+<td><code>$s6</code> (رجیستر 22)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000bad</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>تغییرات سیکل‌به‌سیکل Register File:</strong></p>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $t1=0000007c
+  t=  142 ns  cycle   13:  $s4=00000bad
+  t=  242 ns  cycle   23:  $s5=00000bad
+  t=  342 ns  cycle   33:  $s6=00000bad
+</code></pre>
+<p><img alt="Register File در پایان تست T35" src="img/T35_flush_jump_after_branch_reg.png" /></p>
+<p><em>Register File بعد از T35 (سطر ۱۶: <code>$s0..$s3</code> همه صفر، سطر ۲۰: <code>$s4=$s5=$s6=bad</code>؛ <code>$ra</code> در سطر ۲۸ صفر است).</em></p>
+<p><strong>شرح رفتار نادرست.</strong> در هر سه مورد branch گرفته می‌شود و باید به <code>OK1</code>/<code>OK2</code>/<code>OK3</code> برود، اما پردازنده
+به مقصدِ پرشی می‌رود که در مسیر اشتباه قرار دارد: <code>$s4</code>، <code>$s5</code> و <code>$s6</code> مقدار <code>bad</code> گرفته‌اند (یعنی
+<code>BAD1</code>، <code>BAD2</code> و <code>BAD3</code> اجرا شده‌اند) و دستورهای مقصدِ درست هرگز اجرا نشده‌اند (<code>$s0</code>، <code>$s1</code>، <code>$s2</code> صفر).
+این رفتار برای هر سه نوع <code>J</code>، <code>JAL</code> و <code>JR</code> دیده می‌شود. نکتهٔ مهم: با اینکه <code>jal BAD2</code> «اجرا» شده، <code>$ra</code>
+صفر مانده است؛ یعنی خودِ دستور پرش دور ریخته شده (چیزی در رجیستر نمی‌نویسد) و فقط <strong>اثر آن روی PC</strong>
+باقی مانده است.</p>
+<p>رایج‌ترین شکل این باگ در T37 دیده می‌شود، چون <code>halt</code> همان <code>j</code> به خودش است:</p>
+<p><strong>برنامه (<code>TestCases/T37_loop_then_halt/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,5
+        addi  $s0,$zero,0
+loop:   add   $s0,$s0,$t0
+        addi  $t0,$t0,-1
+        bne   $t0,$zero,loop
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$t0</code> (رجیستر 8)</td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+<td dir="ltr" style="text-align:right"><code>00000004</code></td>
+</tr>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>0000000f</code></td>
+<td dir="ltr" style="text-align:right"><code>00000005</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">  t=   62 ns  cycle    5:  $t0=00000005
+  t=   82 ns  cycle    7:  $s0=00000005
+  t=   92 ns  cycle    8:  $t0=00000004
+</code></pre>
+<p><img alt="Register File در پایان تست T37" src="img/T37_loop_then_halt_reg.png" /></p>
+<p><em>Register File بعد از T37: <code>$t0=4</code> (سطر ۸) و <code>$s0=5</code> (سطر ۱۶).</em></p>
+<p>حلقه باید ۵ بار اجرا شود، ولی بعد از اولین دور (<code>$s0=5</code>، <code>$t0=4</code>) با اینکه <code>bne</code> گرفته می‌شود، PC به
+مقصد <code>halt</code> می‌رود و برنامه برای همیشه همان‌جا می‌ماند. با یک <code>nop</code> بین <code>bne</code> و <code>halt</code> (تست شاهد T39 و نیز
+T41 و T42) حلقه کامل اجرا می‌شود.</p>
+<p><strong>شرایط دقیق بروز</strong> (تست شاهد T36): پرش در جایگاه <strong>دوم</strong> بعد از branch گرفته‌شده درست نادیده گرفته
+می‌شود؛ پرشِ بلافاصله بعد از <code>JAL</code> درست دور ریخته می‌شود؛ و پرش بعد از branch گرفته‌نشده به‌طور عادی اجرا
+می‌شود. branchِ شرطی در مسیر اشتباه هم مشکلی ایجاد نمی‌کند (انتهای تست T33).</p>
+<p><strong>تحلیل علت.</strong> در سیکلی که branch در EX گرفته می‌شود، دستور پرش در ID است و همزمان درخواست تغییر PC
+می‌دهد. دو منبع برای PC بعدی وجود دارد: مقصد branch (از EX) و مقصد پرش (از ID). دستور قدیمی‌تر
+(branch) باید اولویت داشته باشد، ولی مشاهده نشان می‌دهد مقصد پرش انتخاب می‌شود. علت‌های محتمل:</p>
+<ul>
+<li>در مالتی‌پلکسر/منطق انتخاب PC بعدی (مرحلهٔ <code>IF</code> یا <code>TopPipeline</code>) اولویت «پرشِ ID» بالاتر از
+  «branch گرفته‌شدهٔ EX» قرار داده شده است؛</li>
+<li>یا سیگنال پرشِ مرحلهٔ ID هنگام flush با سیگنال branch-taken پوشانده (mask) نمی‌شود.</li>
+</ul>
+<p><strong>ارتباط باگ ۵ و ۶.</strong> هر دو مربوط به دستوری هستند که هنگام گرفته‌شدن branch در مرحلهٔ ID قرار دارد و هر
+دو از نوع «اثر جانبیِ دستوری که باید کاملاً بی‌اثر می‌شد» هستند. با این حال سازوکارشان متفاوت است (یکی
+بیت <code>MemWrite</code> که وارد ID/EX می‌شود و یک سیکل بعد در MEM اثر می‌گذارد، دیگری انتخاب PC در همان سیکل) و
+با یک اصلاح واحد برطرف نمی‌شوند؛ به همین دلیل آن‌ها را دو باگ جدا شمرده‌ایم. اگر در طرح، flushِ مرحلهٔ ID
+با یک سیگنال مشترک انجام شود، ممکن است ریشهٔ هر دو ناقص بودن همان سیگنال باشد.</p>
+<hr />
+<h2>۷. برنامه‌های ترکیبی و بخش‌های سالم</h2>
+<h3>۷.۱ برنامه‌های ترکیبی شکست‌خورده</h3>
+<p>این تست‌ها باگ تازه‌ای نشان نمی‌دهند؛ شکست آن‌ها نتیجهٔ همان باگ‌های بالاست و نشان می‌دهد این باگ‌ها در
+برنامه‌های معمولی چه اثری دارند.</p>
+<p><strong>T40_sum_array</strong> (باگ ۳ + باگ ۵)</p>
+<p><strong>برنامه (<code>TestCases/T40_sum_array/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,0        # pointer
+        addi  $t1,$zero,40       # end pointer
+        addi  $s0,$zero,0        # sum
+loop:   lw    $t2,0($t0)
+        add   $s0,$s0,$t2        # uses the loaded value immediately
+        addi  $t0,$t0,4
+        bne   $t0,$t1,loop
+        sw    $s0,400($zero)
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$t0</code> (رجیستر 8)</td>
+<td dir="ltr" style="text-align:right"><code>00000028</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$t2</code> (رجیستر 10)</td>
+<td dir="ltr" style="text-align:right"><code>00000012</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$s0</code> (رجیستر 16)</td>
+<td dir="ltr" style="text-align:right"><code>00000135</code></td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+</tr>
+<tr>
+<td><code>M[0]</code> (کلمهٔ 0 حافظهٔ داده، مقدار اولیه <code>00000022</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[400]</code> (کلمهٔ 100 حافظهٔ داده، مقدار اولیه <code>00000007</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000135</code></td>
+<td dir="ltr" style="text-align:right"><code>00000007</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">  t=   72 ns  cycle    6:  $t1=00000028
+  t=   92 ns  cycle    8:  $t2=00000022
+  t=  112 ns  cycle   10:  $s0=00000022
+  t=  122 ns  cycle   11:  M[0]=00000000
+  t=  152 ns  cycle   14:  $t2=00000000
+</code></pre>
+<p><code>add $s0,$s0,$t2</code> بلافاصله بعد از <code>lw</code> است؛ خودش درست اجرا می‌شود (<code>$s0=22</code>) ولی دستور بعدی یعنی
+<code>addi $t0,$t0,4</code> حذف می‌شود (باگ ۳). در نتیجه <code>$t0</code> صفر می‌ماند، <code>bne</code> همیشه گرفته می‌شود و حلقه تمام
+نمی‌شود. <code>sw</code> بعد از <code>bne</code> گرفته‌شده هم <code>M[0]</code> را صفر می‌کند (باگ ۵، سیکل ۱۱)؛ از دور بعد <code>lw</code> مقدار صفر
+می‌خواند (<code>$t2=0</code> در سیکل ۱۴) و <code>$s0</code> روی <code>22</code> می‌ماند. <code>M[400]</code> هرگز نوشته نمی‌شود.
+<strong>T41</strong> همان الگوریتم است که فقط جای <code>addi</code> و <code>add</code> عوض شده و یک <code>nop</code> بعد از <code>bne</code> دارد؛ نتیجهٔ آن کاملاً
+درست است (<code>$s0=135</code>، <code>M[400]=135</code>).</p>
+<p><strong>T44_memcpy</strong> (باگ ۳)</p>
+<p><strong>برنامه (<code>TestCases/T44_memcpy/prog.s</code>):</strong></p>
+<pre><code class="language-asm">        addi  $t0,$zero,0        # index
+        addi  $t1,$zero,32       # end
+loop:   lw    $t2,0($t0)
+        sw    $t2,600($t0)       # stores the value that was just loaded
+        addi  $t0,$t0,4
+        bne   $t0,$t1,loop
+        nop
+        halt
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>محل</th>
+<th>مقدار مورد انتظار</th>
+<th>مقدار مشاهده‌شده</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$t0</code> (رجیستر 8)</td>
+<td dir="ltr" style="text-align:right"><code>00000020</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>$t2</code> (رجیستر 10)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000022</code></td>
+</tr>
+<tr>
+<td><code>M[604]</code> (کلمهٔ 151 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000007</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[608]</code> (کلمهٔ 152 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000017</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[612]</code> (کلمهٔ 153 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000020</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[616]</code> (کلمهٔ 154 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000005</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[620]</code> (کلمهٔ 155 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>0000003e</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[624]</code> (کلمهٔ 156 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>0000004e</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+<tr>
+<td><code>M[628]</code> (کلمهٔ 157 حافظهٔ داده، مقدار اولیه <code>00000000</code>)</td>
+<td dir="ltr" style="text-align:right"><code>00000001</code></td>
+<td dir="ltr" style="text-align:right"><code>00000000</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>sw $t2,600($t0)</code> که به <code>lw</code> قبلی وابسته است درست انجام می‌شود (<code>M[600]=22</code>)، ولی <code>addi $t0,$t0,4</code> حذف
+می‌شود، اندیس صفر می‌ماند و حلقه تا پایان شبیه‌سازی فقط خانهٔ اول را کپی می‌کند.</p>
+<p><strong>T45_call_jalr</strong> (باگ ۴) — در بخش ۴.۳ توضیح داده شد.</p>
+<h3>۷.۲ آنچه درست کار می‌کند</h3>
+<p>تست‌های زیر همگی نتیجهٔ کاملاً درست داده‌اند و محدودهٔ باگ‌ها را مشخص می‌کنند:</p>
+<ul>
+<li><strong>دستورها به‌تنهایی:</strong> <code>ADDI</code>، <code>ADDIU</code>، <code>SLTI</code>، <code>SLTIU</code> (T01، T02)؛ <code>ANDI</code>، <code>ORI</code>، <code>XORI</code> (T03)؛
+  <code>ADD</code>، <code>ADDU</code>، <code>SUB</code>، <code>SUBU</code> با سرریز (T05)؛ <code>AND</code>، <code>OR</code>، <code>XOR</code>، <code>NOR</code> (T06)؛ <code>SLT</code>، <code>SLTU</code> (T07)؛
+  <code>SLL</code>، <code>SRA</code>، <code>SLLV</code>، <code>SRAV</code> (T08، T10)؛ <code>LW</code>، <code>SW</code> با آفست مثبت و منفی (T12)؛ <code>BEQ</code>، <code>BNE</code> رو به جلو و
+  عقب (T13)؛ <code>J</code>، <code>JAL</code>، <code>JR</code> (T14).</li>
+<li><strong>Register File و حافظه‌ها:</strong> صفر ماندن <code>$zero</code> (T16)، هر ۳۱ رجیستر دیگر (T17)، آدرس‌دهی Data Memory
+  در کل محدوده (T18)، پرش و branch در کل Instruction Memory (T19)، آزمون بیت‌به‌بیت ALU و مقایسه‌گر (T20).</li>
+<li><strong>Forwarding:</strong> از EX/MEM و MEM/WB روی <code>rs</code> و <code>rt</code>، اولویت نتیجهٔ جدیدتر، عدم forward از <code>$zero</code>
+  (T21، T23)، دادهٔ store و آدرس پایه (T22)، دادهٔ load با فاصلهٔ ۲ و ۳ (T28)، forward به branch (T30)،
+  forward به <code>JR</code> (T31) و forward مقدار لینک <code>JAL</code> (T32).</li>
+<li><strong>Flush:</strong> دستورهای محاسباتی و <code>LW</code> بعد از branch و پرش (T33)، جایگاه دوم بعد از branch و جایگاه بعد
+  از <code>J</code>/<code>JAL</code>/<code>JR</code> (T36).</li>
+<li><strong>برنامه‌های ترکیبی:</strong> برنامهٔ نمونه (T00)، جمع آرایه (T41)، فیبوناچی (T42) و فراخوانی تودرتوی تابع با
+  پشته (T43) — به شرطی که سه الگوی «استفاده بلافاصله بعد از <code>LW</code>»، «<code>SW</code> یا پرش بلافاصله بعد از branch» و
+  <code>JALR</code>/<code>LUI</code>/<code>SRL</code> در آن‌ها نباشد.</li>
+</ul>
+<h3>۷.۳ بررسی تکمیلی با برنامه‌های تصادفی</h3>
+<p>برای اطمینان از اینکه شش توصیف بالا <strong>کامل</strong> هستند (یعنی تفاوت هفتمی وجود ندارد و شرایط بروز هر باگ
+درست مشخص شده)، یک بررسی تکمیلی انجام شد (<code>Tools/random_check.py</code>): همان شش رفتار نادرست عمداً در یک
+نسخه از مدل مرجع شبیه‌سازی شدند و برنامه‌های تصادفی (۴۰ تا ۱۵۰ دستور، شامل همهٔ دستورهای پشتیبانی‌شده،
+وابستگی‌های نزدیک، branch، پرش و حلقه) هم روی پردازنده و هم روی این مدل اجرا شدند. نتیجه:</p>
+<table>
+<thead>
+<tr>
+<th>بذرها (seed)</th>
+<th>حالت</th>
+<th>مدل مقایسه</th>
+<th>برنامه‌های شبیه‌سازی‌شده</th>
+<th>برنامه‌های دارای اختلاف</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 تا 300</td>
+<td>با وابستگی بلافاصله بعد از <code>LW</code></td>
+<td>مدل مرجع + شش باگ</td>
+<td dir="ltr" style="text-align:right">273</td>
+<td dir="ltr" style="text-align:right">0</td>
+</tr>
+<tr>
+<td>1001 تا 1300</td>
+<td>بدون وابستگی بلافاصله بعد از <code>LW</code></td>
+<td>مدل مرجع + شش باگ</td>
+<td dir="ltr" style="text-align:right">300</td>
+<td dir="ltr" style="text-align:right">0</td>
+</tr>
+<tr>
+<td>1 تا 300</td>
+<td>با وابستگی بلافاصله بعد از <code>LW</code></td>
+<td>مدل مرجع سالم</td>
+<td dir="ltr" style="text-align:right">300</td>
+<td dir="ltr" style="text-align:right">291</td>
+</tr>
+<tr>
+<td>1001 تا 1300</td>
+<td>بدون وابستگی بلافاصله بعد از <code>LW</code></td>
+<td>مدل مرجع سالم</td>
+<td dir="ltr" style="text-align:right">300</td>
+<td dir="ltr" style="text-align:right">282</td>
+</tr>
+</tbody>
+</table>
+<p>یعنی Register File و Data Memory نهایی پردازنده در همهٔ این برنامه‌ها دقیقاً با «مدل مرجع + همین شش باگ»
+یکی است، در حالی که همان نوع برنامه‌ها در مقایسه با مدل مرجع سالم در بیشتر موارد اختلاف دارند (دو سطر آخر
+جدول؛ یعنی برنامه‌های تصادفی واقعاً باگ‌ها را تحریک می‌کنند). برنامه‌هایی که در مدل مقایسه به <code>halt</code>
+نمی‌رسند کنار گذاشته شده‌اند. این بررسی هم فقط از داده‌های Memory List و تست‌بنچ بدون تغییر استفاده می‌کند.</p>
+<hr />
+<h2>۸. جمع‌بندی</h2>
+<table>
+<thead dir="ltr" style="text-align:right">
+<tr>
+<th>#</th>
+<th>باگ</th>
+<th>تست‌های نشان‌دهنده</th>
+<th>تست(های) شاهد سالم</th>
+<th>بخش محتمل</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>۱</td>
+<td><code>LUI</code> بدون شیفت ۱۶ بیتی</td>
+<td dir="ltr" style="text-align:right">T04</td>
+<td dir="ltr" style="text-align:right">T03 (<code>ORI</code>)</td>
+<td dir="ltr" style="text-align:right"><code>ImmExtend</code> / <code>ALU</code> / <code>Controller</code></td>
+</tr>
+<tr>
+<td>۲</td>
+<td>عملوندهای جابه‌جا در <code>SRL</code>/<code>SRLV</code></td>
+<td>T09، T11</td>
+<td>T08، T10</td>
+<td dir="ltr" style="text-align:right"><code>ALU</code></td>
+</tr>
+<tr>
+<td>۳</td>
+<td>حذف دستورِ بعد از دستور وابسته در load-use</td>
+<td>T24، T25، T26، T27، T29، T40، T44</td>
+<td>T28، T41</td>
+<td><code>HazardUnit</code> / enable رجیستر PC</td>
+</tr>
+<tr>
+<td>۴</td>
+<td><code>JALR</code> لینک نمی‌نویسد</td>
+<td>T15، T45</td>
+<td>T14، T32، T43</td>
+<td dir="ltr" style="text-align:right"><code>Controller</code></td>
+</tr>
+<tr>
+<td>۵</td>
+<td><code>SW</code> بعد از branch گرفته‌شده ← <code>M[0]=0</code></td>
+<td>T34، T38، T40</td>
+<td>T36، T39، T33</td>
+<td>flush کنترل‌های <code>ID/EX</code> (<code>MemWrite</code>)</td>
+</tr>
+<tr>
+<td>۶</td>
+<td>پرش بعد از branch گرفته‌شده اجرا می‌شود</td>
+<td>T35، T37</td>
+<td>T36، T39</td>
+<td>انتخاب PC بعدی / اولویت branch و jump</td>
+</tr>
+</tbody>
+</table>
+<p>چند تست شکست‌خورده ریشهٔ مشترک دارند (مثلاً هفت تستِ باگ ۳) و یک تست می‌تواند دو باگ را با هم نشان دهد
+(T40). مطابق صورت پروژه در این فاز هیچ تغییری در کد پردازنده داده نشده و محل دقیق خطا در کد مشخص نشده
+است؛ تحلیل‌ها فقط بر پایهٔ مقدارهای مشاهده‌شده در Memory List هستند.</p>
+<hr />
+<h2>پیوست — ساختار فایل‌ها و بازتولید نتایج</h2>
+<table>
+<thead>
+<tr>
+<th>مسیر</th>
+<th>محتوا</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TestCases/&lt;تست&gt;/prog.s</code></td>
+<td>برنامهٔ اسمبلی هر تست (هدف و مقدارهای مورد انتظار در سرآیند فایل)</td>
+</tr>
+<tr>
+<td><code>TestCases/&lt;تست&gt;/program.mem</code></td>
+<td>خروجی اسمبلر درس برای همان برنامه</td>
+</tr>
+<tr>
+<td><code>Results/&lt;تست&gt;.txt</code></td>
+<td>مقدار مورد انتظار و مشاهده‌شدهٔ هر ۳۲ رجیستر، خانه‌های حافظه و تغییرات سیکل‌به‌سیکل</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>Results/summary.md</code></td>
+<td>جدول خلاصهٔ همهٔ تست‌ها</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>Report/img/</code></td>
+<td>تصویرهای Memory List</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>Tools/mips_ref.py</code></td>
+<td>مدل مرجع (golden model)</td>
+</tr>
+<tr>
+<td><code>Tools/simlib.py</code> ، <code>Tools/run_tests.py</code></td>
+<td>اجرای خودکار تست‌ها در ModelSim و مقایسه با مدل مرجع</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>Tools/memory_list.do</code></td>
+<td>اسکریپت اجرای دستی یک تست در محیط گرافیکی ModelSim</td>
+</tr>
+<tr>
+<td dir="ltr" style="text-align:right"><code>Tools/random_check.py</code></td>
+<td>بررسی تکمیلی با برنامه‌های تصادفی (بخش ۷.۳)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>اجرای دستی یک تست در ModelSim:</strong> فایل <code>TestCases/&lt;تست&gt;/program.mem</code> را در پوشهٔ <code>Versions/31</code> کپی کنید
+(<code>data50.mem</code> همان فایل اصلی است)، در ModelSim به همان پوشه بروید و <code>do ../../CA3-Phase1/Tools/memory_list.do</code>
+را اجرا کنید؛ طرح کامپایل و تا <code>$finish</code> اجرا می‌شود و سه حافظه در Memory List باز می‌شوند. در پنجرهٔ
+ModelSim شمارهٔ هر سطر اندیس کلمه است (خانهٔ i از Data Memory یعنی آدرس بایتی <code>4*i</code>).</p>
+<p><strong>اجرای خودکار همهٔ تست‌ها:</strong></p>
+<pre><code>cd CA3-Phase1/Tools
+MODELSIM_BIN=&lt;مسیر پوشهٔ bin نرم‌افزار ModelSim&gt; python3 run_tests.py          # همهٔ تست‌ها
+MODELSIM_BIN=&lt;...&gt; python3 run_tests.py T24 T34                               # فقط چند تست
+</code></pre>
+<p>اگر <code>vsim</code> و <code>vlog</code> در <code>PATH</code> باشند نیازی به <code>MODELSIM_BIN</code> نیست.</p></body></html>
