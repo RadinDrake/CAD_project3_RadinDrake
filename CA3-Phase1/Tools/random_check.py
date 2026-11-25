@@ -7,9 +7,11 @@ which the six wrong behaviours described in the report are emulated on purpose
 random program, the six descriptions explain everything that can be observed, i.e. no
 seventh difference is left. Only the Memory-List data of the unmodified testbench is used.
 
-usage: random_check.py <first seed> <count> [features] [loaduse]
+usage: random_check.py <first seed> <count> [features] [loaduse] [plain]
    features : comma separated list of lui,srl,jalr,loops  ("-" for none)
    loaduse  : allow an instruction that uses the loaded register right after LW
+   plain    : compare against the correct golden model instead (shows how many of the
+              random programs are affected by the bugs)
 example: MODELSIM_BIN=... python3 random_check.py 1 300 lui,srl,jalr,loops loaduse
 """
 import os
@@ -241,8 +243,8 @@ def check(text, known=()):
 if __name__ == "__main__":
     seed0, cnt = int(sys.argv[1]), int(sys.argv[2])
     allow = {k: True for k in sys.argv[3].split(",")} if len(sys.argv) > 3 and sys.argv[3] != "-" else {}
-    loaduse = len(sys.argv) > 4 and sys.argv[4] == "loaduse"
-    known = ("lui", "srl", "jalr", "stall", "wpsw", "wpj")
+    loaduse = "loaduse" in sys.argv[4:]
+    known = () if "plain" in sys.argv[4:] else ("lui", "srl", "jalr", "stall", "wpsw", "wpj")
     bad = invalid = 0
     for s in range(seed0, seed0 + cnt):
         rng = random.Random(s)
@@ -253,9 +255,11 @@ if __name__ == "__main__":
             continue
         if diffs:
             bad += 1
-            os.makedirs(simlib.BUILD_DIR, exist_ok=True)
-            open(os.path.join(simlib.BUILD_DIR, f"random_{s}.s"), "w").write(text)
-            print(f"seed {s}: MISMATCH {len(diffs)} diffs, e.g. "
-                  f"{[(k, i, hex(e), simlib.fmt(g)) for k, i, e, g in diffs[:4]]}", flush=True)
-    print(f"seeds {seed0}..{seed0 + cnt - 1}: {cnt - invalid} programs simulated, "
-          f"{bad} differ from the model with the six bugs, {invalid} skipped (not terminating)")
+            if known:
+                os.makedirs(simlib.BUILD_DIR, exist_ok=True)
+                open(os.path.join(simlib.BUILD_DIR, f"random_{s}.s"), "w").write(text)
+                print(f"seed {s}: MISMATCH {len(diffs)} diffs, e.g. "
+                      f"{[(k, i, hex(e), simlib.fmt(g)) for k, i, e, g in diffs[:4]]}", flush=True)
+    print(f"seeds {seed0}..{seed0 + cnt - 1}: {cnt - invalid} programs simulated, {bad} differ from "
+          f"{'the model with the six bugs' if known else 'the correct golden model'}, "
+          f"{invalid} skipped (not terminating)")
