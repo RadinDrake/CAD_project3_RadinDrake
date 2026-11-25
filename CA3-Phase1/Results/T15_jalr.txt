@@ -1,0 +1,57 @@
+TEST      : T15_jalr
+RESULT    : FAIL
+program   : 28 instructions, golden model executed 25 instructions
+data file : ../Versions/31/data50.mem
+instruction memory loaded correctly: yes
+
+Register File at the end of simulation (shadow_registerFile)
+
+  reg  name   expected  observed
+  ---  -----  --------  --------
+    0  $zero  00000000  00000000
+    1  $at    00000000  00000000
+    2  $v0    00000000  00000000
+    3  $v1    00000000  00000000
+    4  $a0    00000000  00000000
+    5  $a1    00000038  00000000   <-- MISMATCH
+    6  $a2    00000000  00000000
+    7  $a3    00000000  00000000
+    8  $t0    00000000  00000000
+    9  $t1    00000000  00000000
+   10  $t2    00000020  00000020
+   11  $t3    00000000  00000000
+   12  $t4    0000003c  0000003c
+   13  $t5    00000054  00000000   <-- MISMATCH
+   14  $t6    00000058  00000058
+   15  $t7    00000000  00000000
+   16  $s0    00000000  00000000
+   17  $s1    00000001  00000001
+   18  $s2    00000000  00000000
+   19  $s3    00000003  00000003
+   20  $s4    00000000  00000000
+   21  $s5    00000005  00000005
+   22  $s6    00000000  00000000
+   23  $s7    00000000  00000000
+   24  $t8    00000000  00000000
+   25  $t9    00000000  00000000
+   26  $k0    00000000  00000000
+   27  $k1    00000000  00000000
+   28  $gp    00000000  00000000
+   29  $sp    00000000  00000000
+   30  $fp    00000000  00000000
+   31  $ra    0000001c  00000000   <-- MISMATCH
+
+Data Memory words that were (or should have been) modified (shadow_dmem)
+
+  addr  word  initial   expected  observed
+  ----  ----  --------  --------  --------
+  (data memory unchanged, as expected)
+
+Changes of the Register File / watched Data Memory words, sampled after every clock cycle (first 37 cycles; cycle 0 starts when reset is released at t = 12 ns)
+
+  t=   62 ns  cycle    5:  $t2=00000020
+  t=   72 ns  cycle    6:  $t4=0000003c
+  t=   82 ns  cycle    7:  $t6=00000058
+  t=  142 ns  cycle   13:  $s1=00000001
+  t=  212 ns  cycle   20:  $s3=00000003
+  t=  282 ns  cycle   27:  $s5=00000005

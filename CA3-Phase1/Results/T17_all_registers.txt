@@ -1,0 +1,155 @@
+TEST      : T17_all_registers
+RESULT    : PASS
+program   : 108 instructions, golden model executed 108 instructions
+data file : ../Versions/31/data50.mem
+instruction memory loaded correctly: yes
+
+Register File at the end of simulation (shadow_registerFile)
+
+  reg  name   expected  observed
+  ---  -----  --------  --------
+    0  $zero  00000000  00000000
+    1  $at    00000101  00000101
+    2  $v0    00000303  00000303
+    3  $v1    00000606  00000606
+    4  $a0    00000a0a  00000a0a
+    5  $a1    00000f0f  00000f0f
+    6  $a2    00001515  00001515
+    7  $a3    00001c1c  00001c1c
+    8  $t0    00002424  00002424
+    9  $t1    00002d2d  00002d2d
+   10  $t2    00003737  00003737
+   11  $t3    00004242  00004242
+   12  $t4    00004e4e  00004e4e
+   13  $t5    00005b5b  00005b5b
+   14  $t6    00006969  00006969
+   15  $t7    00007878  00007878
+   16  $s0    00008888  00008888
+   17  $s1    00009999  00009999
+   18  $s2    0000abab  0000abab
+   19  $s3    0000bebe  0000bebe
+   20  $s4    0000d2d2  0000d2d2
+   21  $s5    0000e7e7  0000e7e7
+   22  $s6    0000fdfd  0000fdfd
+   23  $s7    00011514  00011514
+   24  $t8    00012d2c  00012d2c
+   25  $t9    00014645  00014645
+   26  $k0    0001605f  0001605f
+   27  $k1    00017b7a  00017b7a
+   28  $gp    00019796  00019796
+   29  $sp    0001b4b3  0001b4b3
+   30  $fp    0001d2d1  0001d2d1
+   31  $ra    0001f1f0  0001f1f0
+
+Data Memory words that were (or should have been) modified (shadow_dmem)
+
+  addr  word  initial   expected  observed
+  ----  ----  --------  --------  --------
+   400   100  00000007  00000000  00000000
+   404   101  00000000  00000101  00000101
+   408   102  00000018  00000202  00000202
+   412   103  00000018  00000303  00000303
+   416   104  00000018  00000404  00000404
+   420   105  00000000  00000505  00000505
+   424   106  00000000  00000606  00000606
+   428   107  00000000  00000707  00000707
+   432   108  00000000  00000808  00000808
+   436   109  00000000  00000909  00000909
+   440   110  00000000  00000a0a  00000a0a
+   444   111  00000000  00000b0b  00000b0b
+   448   112  00000000  00000c0c  00000c0c
+   452   113  00000000  00000d0d  00000d0d
+   456   114  00000000  00000e0e  00000e0e
+   460   115  00000000  00000f0f  00000f0f
+   464   116  00000000  00001010  00001010
+   468   117  00000000  00001111  00001111
+   472   118  00000000  00001212  00001212
+   476   119  00000000  00001313  00001313
+   480   120  00000000  00001414  00001414
+   484   121  00000000  00001515  00001515
+   488   122  00000000  00001616  00001616
+   492   123  00000000  00001717  00001717
+   496   124  00000000  00001818  00001818
+   500   125  00000000  00001919  00001919
+   504   126  00000000  00001a1a  00001a1a
+   508   127  00000000  00001b1b  00001b1b
+   512   128  00000000  00001c1c  00001c1c
+   516   129  00000000  00001d1d  00001d1d
+   520   130  00000000  00001e1e  00001e1e
+   524   131  00000000  00001f1f  00001f1f
+
+Changes of the Register File / watched Data Memory words, sampled after every clock cycle (first 120 cycles; cycle 0 starts when reset is released at t = 12 ns)
+
+  t=   62 ns  cycle    5:  $at=00000101
+  t=   72 ns  cycle    6:  $v0=00000202
+  t=   82 ns  cycle    7:  $v1=00000303
+  t=   92 ns  cycle    8:  $a0=00000404
+  t=  102 ns  cycle    9:  $a1=00000505
+  t=  112 ns  cycle   10:  $a2=00000606
+  t=  122 ns  cycle   11:  $a3=00000707
+  t=  132 ns  cycle   12:  $t0=00000808
+  t=  142 ns  cycle   13:  $t1=00000909
+  t=  152 ns  cycle   14:  $t2=00000a0a
+  t=  162 ns  cycle   15:  $t3=00000b0b
+  t=  172 ns  cycle   16:  $t4=00000c0c
+  t=  182 ns  cycle   17:  $t5=00000d0d
+  t=  192 ns  cycle   18:  $t6=00000e0e
+  t=  202 ns  cycle   19:  $t7=00000f0f
+  t=  212 ns  cycle   20:  $s0=00001010
+  t=  222 ns  cycle   21:  $s1=00001111
+  t=  232 ns  cycle   22:  $s2=00001212
+  t=  242 ns  cycle   23:  $s3=00001313
+  t=  252 ns  cycle   24:  $s4=00001414
+  t=  262 ns  cycle   25:  $s5=00001515
+  t=  272 ns  cycle   26:  $s6=00001616
+  t=  282 ns  cycle   27:  $s7=00001717
+  t=  292 ns  cycle   28:  $t8=00001818
+  t=  302 ns  cycle   29:  $t9=00001919
+  t=  312 ns  cycle   30:  $k0=00001a1a
+  t=  322 ns  cycle   31:  $k1=00001b1b
+  t=  332 ns  cycle   32:  $gp=00001c1c
+  t=  342 ns  cycle   33:  $sp=00001d1d
+  t=  352 ns  cycle   34:  $fp=00001e1e
+  t=  362 ns  cycle   35:  $ra=00001f1f
+  t=  412 ns  cycle   40:  M[400]=00000000
+  t=  422 ns  cycle   41:  M[404]=00000101
+  t=  432 ns  cycle   42:  M[408]=00000202
+  t=  442 ns  cycle   43:  M[412]=00000303
+  t=  452 ns  cycle   44:  M[416]=00000404
+  t=  462 ns  cycle   45:  M[420]=00000505
+  t=  472 ns  cycle   46:  M[424]=00000606
+  t=  482 ns  cycle   47:  M[428]=00000707
+  t=  492 ns  cycle   48:  M[432]=00000808
+  t=  502 ns  cycle   49:  M[436]=00000909
+  t=  512 ns  cycle   50:  M[440]=00000a0a
+  t=  522 ns  cycle   51:  M[444]=00000b0b
+  t=  792 ns  cycle   78:  $v0=00000303
+  t=  802 ns  cycle   79:  $v1=00000606
+  t=  812 ns  cycle   80:  $a0=00000a0a
+  t=  822 ns  cycle   81:  $a1=00000f0f
+  t=  832 ns  cycle   82:  $a2=00001515
+  t=  842 ns  cycle   83:  $a3=00001c1c
+  t=  852 ns  cycle   84:  $t0=00002424
+  t=  862 ns  cycle   85:  $t1=00002d2d
+  t=  872 ns  cycle   86:  $t2=00003737
+  t=  882 ns  cycle   87:  $t3=00004242
+  t=  892 ns  cycle   88:  $t4=00004e4e
+  t=  902 ns  cycle   89:  $t5=00005b5b
+  t=  912 ns  cycle   90:  $t6=00006969
+  t=  922 ns  cycle   91:  $t7=00007878
+  t=  932 ns  cycle   92:  $s0=00008888
+  t=  942 ns  cycle   93:  $s1=00009999
+  t=  952 ns  cycle   94:  $s2=0000abab
+  t=  962 ns  cycle   95:  $s3=0000bebe
+  t=  972 ns  cycle   96:  $s4=0000d2d2
+  t=  982 ns  cycle   97:  $s5=0000e7e7
+  t=  992 ns  cycle   98:  $s6=0000fdfd
+  t= 1002 ns  cycle   99:  $s7=00011514
+  t= 1012 ns  cycle  100:  $t8=00012d2c
+  t= 1022 ns  cycle  101:  $t9=00014645
+  t= 1032 ns  cycle  102:  $k0=0001605f
+  t= 1042 ns  cycle  103:  $k1=00017b7a
+  t= 1052 ns  cycle  104:  $gp=00019796
+  t= 1062 ns  cycle  105:  $sp=0001b4b3
+  t= 1072 ns  cycle  106:  $fp=0001d2d1
+  t= 1082 ns  cycle  107:  $ra=0001f1f0
