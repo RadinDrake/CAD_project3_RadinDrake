@@ -1,0 +1,43 @@
+MISMATCH  $3 : expected 0fffffff  actual 00000000
+MISMATCH  $4 : expected 0fffffff  actual 00000000
+MISMATCH  $6 : expected 00000008  actual 00000003
+RESULT BUG1_srl: FAIL (3 mismatches)
+MISMATCH  $1 : expected 12345678  actual 0000567c
+MISMATCH  $2 : expected ffff0000  actual 0000ffff
+MISMATCH  $3 : expected 00010000  actual 00000001
+RESULT BUG2_lui: FAIL (3 mismatches)
+MISMATCH  $8 : expected 00000008  actual 00000000
+MISMATCH  $9 : expected 0000001c  actual 00000000
+MISMATCH  $31 : expected 00000008  actual 00000000
+RESULT BUG3_jalr: FAIL (3 mismatches)
+MISMATCH  $3 : expected 00000022  actual 00000000
+MISMATCH  $4 : expected 00000023  actual 00000001
+MISMATCH  $6 : expected 00000044  actual 00000000
+RESULT BUG4_loaduse_stall: FAIL (3 mismatches)
+MISMATCH  mem[0] : expected 00000011  actual 00000000
+RESULT BUG5_store_after_taken_branch: FAIL (1 mismatches)
+MISMATCH  $5 : expected 00000000  actual 0000006f
+MISMATCH  $7 : expected 00000000  actual 0000014d
+RESULT BUG6_branch_then_jump: FAIL (2 mismatches)
+MISMATCH  $6 : expected 000000de  actual 00000000
+RESULT BUG6b_branch_then_jr: FAIL (1 mismatches)
+MISMATCH  $4 : expected 00000066  actual 00000000
+MISMATCH  mem[3] : expected 00000066  actual 00000000
+RESULT R10_store_data_forward: FAIL (2 mismatches)
+RESULT R1_alu_rtype: PASS
+RESULT R2_imm_ops: PASS
+MISMATCH  $7 : expected 80000000  actual 00008000
+MISMATCH  $8 : expected f8000000  actual 00000800
+MISMATCH  $9 : expected 08000000  actual 00000004
+MISMATCH  $10 : expected 10000000  actual 00000003
+RESULT R3_shifts: FAIL (4 mismatches)
+RESULT R4_forwarding_EX_MEM_WB: PASS
+MISMATCH  $3 : expected 00000022  actual 00000000
+MISMATCH  $4 : expected 00000022  actual 00000000
+MISMATCH  $6 : expected 00000044  actual 00000000
+MISMATCH  mem[6] : expected 00000044  actual 00000000
+RESULT R5_loaduse_variants: FAIL (4 mismatches)
+RESULT R6_branches: PASS
+RESULT R7_loop_sum: PASS
+RESULT R8_call_return: PASS
+RESULT R9_jr_forwarding: PASS

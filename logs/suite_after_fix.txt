@@ -1,0 +1,17 @@
+RESULT BUG1_srl: PASS
+RESULT BUG2_lui: PASS
+RESULT BUG3_jalr: PASS
+RESULT BUG4_loaduse_stall: PASS
+RESULT BUG5_store_after_taken_branch: PASS
+RESULT BUG6_branch_then_jump: PASS
+RESULT BUG6b_branch_then_jr: PASS
+RESULT R10_store_data_forward: PASS
+RESULT R1_alu_rtype: PASS
+RESULT R2_imm_ops: PASS
+RESULT R3_shifts: PASS
+RESULT R4_forwarding_EX_MEM_WB: PASS
+RESULT R5_loaduse_variants: PASS
+RESULT R6_branches: PASS
+RESULT R7_loop_sum: PASS
+RESULT R8_call_return: PASS
+RESULT R9_jr_forwarding: PASS

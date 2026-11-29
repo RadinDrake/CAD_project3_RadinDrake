@@ -1,0 +1,66 @@
+diff -u v04_original/ALU.v v04_fixed/ALU.v
+--- v04_original/ALU.v	2026-11-29 09:30:02.348667760 +0000
++++ v04_fixed/ALU.v	2026-11-29 09:30:51.640435700 +0000
+@@ -84,7 +84,7 @@
+       `EXE_SLA: aluOut = val2 << val1[4:0];
+       `EXE_SLL: aluOut = val2 << val1[4:0];
+       `EXE_SRA: aluOut = $signed(val2) >>> val1[4:0];
+-      `EXE_SRL: aluOut = val1 >> val2[4:0];
++      `EXE_SRL: aluOut = val2 >> val1[4:0];
+       `EXE_LUI: aluOut = {val2[15:0], 16'b0};
+       `EXE_SLT: aluOut = ($signed(val1) < $signed(val2)) ? 32'b1 : 32'b0;
+       `EXE_SLTU: aluOut= (val1 < val2) ? 32'b1 : 32'b0;
+diff -u v04_original/Controller.v v04_fixed/Controller.v
+--- v04_original/Controller.v	2026-11-29 09:30:02.348698367 +0000
++++ v04_fixed/Controller.v	2026-11-29 09:30:51.640804611 +0000
+@@ -139,7 +139,7 @@
+           `FUNC_JALR: begin
+             JumpReg = 1;
+             RegWrite = 1;  // write PC+4 to rd
+-            RegDst = 2'b00;
++            RegDst = 2'b01;
+             WBSrc = 2'b10;
+           end
+           default: EXE_CMD = `EXE_ADD;
+@@ -176,7 +176,7 @@
+         RegWrite = 1;
+         ALUSrc   = 1;
+         ExtSel   = 0;
+-        EXE_CMD  = `EXE_ADD;
++        EXE_CMD  = `EXE_LUI;
+       end
+ 
+       `OPC_SLTI: begin
+diff -u v04_original/HazardUnit.v v04_fixed/HazardUnit.v
+--- v04_original/HazardUnit.v	2026-11-29 09:30:02.348730368 +0000
++++ v04_fixed/HazardUnit.v	2026-11-29 09:30:51.640903495 +0000
+@@ -22,7 +22,7 @@
+                           ((id_rt_used === 1'b1) && exe_mem_rd_match_rt)
+                          );
+ 
+-  assign stall_if = 1'b0;
++  assign stall_if = load_use_hazard ? 1'b1 : 1'b0;
+   assign stall_id = load_use_hazard ? 1'b1 : 1'b0;
+ 
+   // Avoid propagating X from exe_branch_taken into flush signals.
+diff -u v04_original/TopPipeline.v v04_fixed/TopPipeline.v
+--- v04_original/TopPipeline.v	2026-11-29 09:30:02.348797620 +0000
++++ v04_fixed/TopPipeline.v	2026-11-29 09:30:51.641198134 +0000
+@@ -219,7 +219,7 @@
+   ) ID_EXE_MEMW (
+       .clk(clk),
+       .rst(rst),
+-      .flush(1'b0),
++      .flush(hazard_flush_idexe),
+       .loaden((hazard_stall_id === 1'b1) ? 1'b0 : 1'b1),
+       .pin(id_mem_write),
+       .pout(id_exe_mem_write)
+@@ -549,7 +549,7 @@
+ 
+ 
+   assign if_pc_load   = exe_branch_taken | id_jump_go;
+-  assign if_pc_target = (id_jump_go) ? id_pc_target : exe_branch_target;
++  assign if_pc_target = (exe_branch_taken) ? exe_branch_target : id_pc_target;
+ 
+     HazardUnit hazard_unit (
+             .id_rs_used(id_rs_used),
