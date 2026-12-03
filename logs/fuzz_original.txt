@@ -1,1 +1,4 @@
-v04_original: 40/109 random programs match the reference model
+--- FAIL #0: ['$1: expected 00000000 got 00000001', '$6: expected f18dd1ee got 00000000', '$31: expected 00000000 got 0000003c']
+--- FAIL #2: ['$2: expected 00000023 got 7a946602', '$13: expected 00000064 got 00000000']
+v04_original: 100/272 random programs match the reference model
+(300 programs generated with seed 1; 28 skipped because the reference model itself never halts)
