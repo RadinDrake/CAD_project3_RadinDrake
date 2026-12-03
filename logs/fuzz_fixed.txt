@@ -1,1 +1,2 @@
 v04_fixed: 272/272 random programs match the reference model
+(300 programs generated with seed 1; 28 skipped because the reference model itself never halts)

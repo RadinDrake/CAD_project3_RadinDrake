@@ -1,7 +1,7 @@
 import os,shutil,sys
 from mips import *
 from directed import T as BUG, D
-OUT='/mnt/user-data/outputs/CAD_CA3_P2'
+OUT=sys.argv[1] if len(sys.argv)>1 else 'out_suite'
 shutil.rmtree(OUT,ignore_errors=True)
 os.makedirs(OUT+'/tests'); 
 shutil.copytree('v04_original',OUT+'/v04_original'); shutil.copytree('v04_fixed',OUT+'/v04_fixed')

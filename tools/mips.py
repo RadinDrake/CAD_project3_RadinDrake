@@ -77,7 +77,7 @@ def run_rtl(vdir,words,dmem,ncycles,tag='t'):
     mx=max(dmem)+1 if dmem else 1
     open(f'{wd}/data50.mem','w').write('\n'.join(f'{dmem.get(i,0):08x}' for i in range(mx))+'\n')
     srcs=[f for f in os.listdir(vdir) if f.endswith('.v') and f!='TopPipeline_tb.v']
-    cmd=['iverilog','-g2005','-DNCYCLES=%d'%ncycles,'-o',f'{wd}/sim','/home/claude/work/tb_dump.v']+[f'{vdir}/{f}' for f in srcs]
+    cmd=['iverilog','-g2005','-DNCYCLES=%d'%ncycles,'-o',f'{wd}/sim','/agent/repos/CAD_project3_RadinDrake/tools/tb_dump.v']+[f'{vdir}/{f}' for f in srcs]
     r=subprocess.run(cmd,capture_output=True,text=True)
     if r.returncode: return None,None,r.stderr
     o=subprocess.run(['vvp',f'{wd}/sim'],cwd=wd,capture_output=True,text=True,timeout=120).stdout
